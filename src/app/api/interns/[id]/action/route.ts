@@ -10,6 +10,13 @@ const AGREEMENTS = ["INTERNSHIP_AGREEMENT", "NDA", "IP_ASSIGNMENT"] as const;
 const DECISIONS = ["APPROVED", "REJECTED"] as const;
 const appUrl = () => (process.env.APP_URL || "https://intern-registration-system.onrender.com").replace(/\/$/, "");
 
+// F-4: stage-change notifications to the applicant via the outbox.
+async function stageNote(tx: any, intern: any, subject: string, body: string): Promise<string> {
+  const ref = intern.reference ? `\n\nYour reference number is ${intern.reference}. You can check your status any time at ${appUrl()}/status.` : "";
+  const n = await createNotification(intern.email, subject, body + ref, tx);
+  return n.id;
+}
+
 async function issueActivation(tx: any, userId: string, intern: any): Promise<string> {
   const t = newActivationToken();
   await tx.activationToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
@@ -33,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const isSelf = u.role === "INTERN" && intern.email === u.email;
   const isIT = u.role === "IT";
   const meta = auditMetaFromRequest(req, { action: String(b?.action || "") });
-  let notificationId: string | null = null;
+  const notificationIds: string[] = [];
   try {
     switch (b.action) {
       case "mentorReview": {
@@ -54,7 +61,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         if (decision === "APPROVED" && !canHrApprove(intern.application))
           throw new ValidationError("Mentor approval is required before HR approval");
         assertTransition(intern.status, decision === "APPROVED" ? "APPROVED" : "REJECTED");
-        notificationId = await db.$transaction(async (tx) => {
+        notificationIds.push(...await db.$transaction(async (tx) => {
           await tx.application.update({ where: { internId: id },
             data: { hrDecision: decision, hrDecidedBy: u.id, hrDecidedAt: new Date() } });
           let nid: string | null = null;
@@ -75,28 +82,33 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
               await tx.intern.update({ where: { id }, data: { userId } });
               nid = await issueActivation(tx, userId, intern);
             }
+            if (!nid) nid = await stageNote(tx, intern, "Internship application approved",
+              `Hi ${intern.name}, good news — your internship application has been approved. Sign in to sign your agreement, NDA and IP assignment.`);
           } else {
             await tx.intern.update({ where: { id }, data: { status: "REJECTED" } });
+            nid = await stageNote(tx, intern, "Internship application update",
+              `Hi ${intern.name}, thank you for applying. We are not taking your application forward this time, but you are welcome to apply for a future cohort.`);
           }
           await audit(u.id, "HR_DECIDE", "Intern", id, decision, meta, tx);
-          return nid;
-        });
+          return nid ? [nid] : [];
+        }));
         break; }
       case "resendActivation": {
         if (!isHR) throw new Error("UNAUTHORIZED");
         if (!intern.userId) throw new ValidationError("Intern has no account yet");
-        notificationId = await db.$transaction(async (tx) => {
+        notificationIds.push(await db.$transaction(async (tx) => {
           const nid = await issueActivation(tx, intern.userId!, intern);
           await audit(u.id, "ACTIVATION_RESENT", "Intern", id, undefined, meta, tx);
           return nid;
-        });
+        }));
         break; }
       case "sign": {
         if (!isSelf) throw new Error("UNAUTHORIZED");
         const type = enumValue(b.type, "Agreement type", AGREEMENTS);
         const signatureName = requiredString(b.signatureName, "Signature name", 120);
         if (intern.status !== "APPROVED") throw new ValidationError("Agreements can only be signed after approval");
-        await db.$transaction(async (tx) => {
+        notificationIds.push(...await db.$transaction(async (tx) => {
+          let nid: string | null = null;
           await tx.agreement.update({ where: { internId_type: { internId: id, type } },
             data: { signedAt: new Date(), signatureName } });
           const all = await tx.agreement.findMany({ where: { internId: id } });
@@ -106,9 +118,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             for (const s of SYSTEMS)
               await tx.accessGrant.upsert({ where: { internId_system: { internId: id, system: s } },
                 create: { internId: id, system: s }, update: {} });
+            nid = await stageNote(tx, intern, "You are onboarded",
+              `Hi ${intern.name}, all your documents are signed and you are onboarded. We will confirm your start arrangements shortly.`);
           }
           await audit(u.id, "AGREEMENT_SIGNED", "Intern", id, type, meta, tx);
-        });
+          return nid ? [nid] : [];
+        }));
         break; }
       case "grantAccess": case "revokeAccess": {
         if (!(isHR || isIT)) throw new Error("UNAUTHORIZED");
@@ -134,10 +149,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       case "activate": {
         if (!isHR) throw new Error("UNAUTHORIZED");
         assertTransition(intern.status, "ACTIVE");
-        await db.$transaction(async (tx) => {
+        notificationIds.push(await db.$transaction(async (tx) => {
           await tx.intern.update({ where: { id }, data: { status: "ACTIVE" } });
+          const nid = await stageNote(tx, intern, "Your internship is now active",
+            `Hi ${intern.name}, your internship is now active. Welcome aboard — check your dashboard for next steps.`);
           await audit(u.id, "ACTIVATE", "Intern", id, undefined, meta, tx);
-        });
+          return nid;
+        }));
         break; }
       case "evaluate": {
         if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
@@ -167,7 +185,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         if (!isHR) throw new Error("UNAUTHORIZED");
         const to = b.action === "complete" ? "COMPLETED" : "TERMINATED";
         assertTransition(intern.status, to);
-        notificationId = await db.$transaction(async (tx) => {
+        notificationIds.push(await db.$transaction(async (tx) => {
           await tx.intern.update({ where: { id }, data: { status: to } });
           await tx.accessGrant.updateMany({ where: { internId: id, revokedAt: null },
             data: { revokedAt: new Date(), revokedBy: u.id } });
@@ -176,10 +194,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             const n = await createNotification(intern.email, "Internship completed",
               completionLetter(intern.name, intern.track) + "\n\nPlease complete the exit survey in your dashboard.", tx);
             nid = n.id;
+          } else {
+            nid = await stageNote(tx, intern, "Internship ended",
+              `Hi ${intern.name}, your internship has ended and your access has been revoked. Thank you for your time with us.`);
           }
           await audit(u.id, to, "Intern", id, undefined, meta, tx);
-          return nid;
-        });
+          return nid!;
+        }));
         break; }
       case "exitSurvey": {
         if (!isSelf) throw new Error("UNAUTHORIZED");
@@ -190,7 +211,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       default:
         return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }
-    if (notificationId) await deliverNotification(notificationId);
+    for (const nid of notificationIds) await deliverNotification(nid);
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     const status = e.message === "UNAUTHORIZED" ? 403 : 400;

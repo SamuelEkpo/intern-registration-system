@@ -13,5 +13,6 @@ export default function LoginForm({googleReady,githubReady,error}:{googleReady:b
  <p style={{textAlign:"center",opacity:.75,margin:"14px 0"}}>— or with email —</p>
  <form onSubmit={submit}><label>Email<input name="email" type="email" autoComplete="email" required/></label>
  <label>Password<input name="password" type="password" autoComplete="current-password" required/></label>
- {err&&<p className="err">{err}</p>}<button disabled={busy} style={{width:"100%"}}>{busy?"Signing in…":"Sign in"}</button></form>
+ {err&&<p className="err" role="alert">{err}</p>}<button disabled={busy} style={{width:"100%"}}>{busy?"Signing in…":"Sign in"}</button></form>
+ <p style={{fontSize:14}}><a href="/forgot-password">Forgot your password?</a></p>
  <p style={{opacity:.75,fontSize:14}}>New here? Google/GitHub sign-in creates an intern account. Staff roles are granted by HR admin only.</p></div>)}

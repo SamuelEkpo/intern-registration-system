@@ -18,3 +18,11 @@ export function isPdfBytes(bytes: Uint8Array): boolean {
 export function randomCvStorageName(): string {
   return `${randomBytes(24).toString("hex")}.pdf`;
 }
+
+// Declared MIME must also be PDF-like. Some browsers send an empty type or
+// application/octet-stream for genuine PDFs, so those are allowed through
+// to the (authoritative) magic-signature check above.
+export function isAllowedCvMime(type: string | undefined | null): boolean {
+  return !type || type === "application/pdf" || type === "application/octet-stream"
+    || type === "application/x-pdf";
+}

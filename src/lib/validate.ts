@@ -99,3 +99,14 @@ export function validateNewUser(b: any) {
     password,
   };
 }
+
+// F-2: explicit consent, enforced server-side. Both boxes must be ticked;
+// the apply route records the timestamps on the Intern record.
+export function validateConsent(get: (k: string) => string): { privacy: true; terms: true } {
+  const ticked = (k: string) => ["on", "true", "yes", "1"].includes(get(k).trim().toLowerCase());
+  if (!ticked("privacyConsent"))
+    throw new ValidationError("Please tick the box confirming you have read the Privacy Notice");
+  if (!ticked("termsConsent"))
+    throw new ValidationError("Please tick the box accepting the Terms of Use");
+  return { privacy: true, terms: true };
+}

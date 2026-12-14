@@ -114,3 +114,13 @@ Setup (Samuel creates these; secrets go in Render env only, never chat/code):
 - CV uploads: PDF magic-byte signature check, 5MB cap, random storage names, private storage, download only via authorised `/api/interns/[id]/cv` (HR / assigned mentor / the intern). Set `BUNNY_STORAGE_ZONE` + `BUNNY_STORAGE_KEY` for persistent private object storage; without them CVs live in a private local dir that is ephemeral on Render free tier. Retention: delete CVs for rejected/completed applicants per HR policy.
 - Database: Prisma migrations (`prisma/migrations`) applied by `scripts/migrate.mjs` at boot (`migrate deploy`; pre-existing db-push databases are baselined, never wiped). Seed is idempotent (upserts with `update: {}`).
 - Notifications: Brevo failures recorded with attempts/lastError/nextRetryAt and retried by the reminders job (max 5 attempts). Audit log stores structured metadata + IP/user-agent.
+
+## Audit findings F-1..F-7 (14 Dec 2026)
+- F-1 Server-side auth gate: `src/middleware.ts` verifies the session HMAC (Edge WebCrypto, `src/lib/session-gate.ts`) before any `/dashboard/*` HTML is served — anonymous visitors get a 307 to `/login?next=…`; internal APIs (`/api/interns`, `/api/users`, `/api/audit`, non-GET `/api/cohorts`) return 401. Role checks still run in handlers.
+- F-2 `/privacy` (NDPA-aware: data, purpose, CV retention/deletion, rights, contact) and `/terms`; consent tick-boxes on `/apply` enforced server-side, timestamps stored (`consentPrivacyAt`/`consentTermsAt`).
+- F-3 Forgot password: `/forgot-password` + login link, `/reset-password`; single-use 60-minute reset tokens hashed at rest (activation pattern), delivered via notification outbox/Brevo, rate-limited, generic response (no account enumeration).
+- F-4 Applicant reference (`IRS-YYYY-XXXXXXXX`) stored, returned and shown on submission and in the confirmation email; `/status` lookup by reference + email (POST, rate-limited, minimal stage data); stage-change notifications queued on approve/reject/onboard/activate/complete/terminate.
+- F-5 Security headers (HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy) via middleware + `next.config.ts`; `/apply` rate-limited per IP/email; CV declared-MIME check added alongside the PDF signature check.
+- F-6 Footer contact `samueljackie157@gmail.com` plus Privacy/Terms/Status links on public pages.
+- F-7 Per-route metadata/OG, `/icon.svg` favicon, `sitemap.xml`, `robots.txt` (dashboard/API disallowed), labels/autocomplete/aria-live/focus and 44px targets.
+- Schema: additive idempotent migration `20261214230000_audit_f1_f7` (reference, consent timestamps, `PasswordResetToken`); existing rows keep NULL reference/consent. Tests: 35 passing.
