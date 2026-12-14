@@ -1,6 +1,8 @@
 import {cookies} from "next/headers";import {timingSafeEqual,createHmac} from "crypto";
 export {hashPassword,verifyPassword} from "./password";
-const secret=()=>process.env.AUTH_SECRET||"dev-only-change-me";
+const secret=()=>{const s=process.env.AUTH_SECRET;
+ if(process.env.NODE_ENV==="production"&&(!s||s.length<32))throw new Error("AUTH_SECRET must be set (32+ chars) in production");
+ return s||"dev-only-change-me"};
 const b64=(o:any)=>Buffer.from(JSON.stringify(o)).toString("base64url");
 function sign(payload:any){const body=b64({alg:"HS256"})+"."+b64(payload);
  return body+"."+createHmac("sha256",secret()).update(body).digest("base64url")}

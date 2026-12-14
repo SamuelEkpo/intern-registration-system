@@ -105,3 +105,12 @@ Setup (Samuel creates these; secrets go in Render env only, never chat/code):
 - Design system: navy/blue/teal in `src/app/globals.css`, rounded cards,
   pills, progress rings, focus-visible, skip link, reduced-motion, mobile
   sidebar collapses to a horizontal bar.
+
+## Security / audit remediation (14 Dec 2026)
+- Mentor review is restricted to the assigned mentor; HR approval requires prior mentor approval; all workflow transitions validated server-side.
+- Login rate limiting: DB-backed failed-attempt counting (5 per email+IP / 20 per IP per 15 min) plus in-memory layer. `AUTH_SECRET` (32+ chars) is required in production — no fallback.
+- API input validation on application, cohort, user creation, intern actions and filters.
+- Approved interns receive a single-use, 72-hour activation link (token hashed at rest) instead of an emailed temporary password. HR can resend via the `resendActivation` action.
+- CV uploads: PDF magic-byte signature check, 5MB cap, random storage names, private storage, download only via authorised `/api/interns/[id]/cv` (HR / assigned mentor / the intern). Set `BUNNY_STORAGE_ZONE` + `BUNNY_STORAGE_KEY` for persistent private object storage; without them CVs live in a private local dir that is ephemeral on Render free tier. Retention: delete CVs for rejected/completed applicants per HR policy.
+- Database: Prisma migrations (`prisma/migrations`) applied by `scripts/migrate.mjs` at boot (`migrate deploy`; pre-existing db-push databases are baselined, never wiped). Seed is idempotent (upserts with `update: {}`).
+- Notifications: Brevo failures recorded with attempts/lastError/nextRetryAt and retried by the reminders job (max 5 attempts). Audit log stores structured metadata + IP/user-agent.

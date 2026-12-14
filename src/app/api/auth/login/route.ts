@@ -1,5 +1,30 @@
-import {db} from "@/lib/db";import {verifyPassword,createSession} from "@/lib/auth";import {NextResponse} from "next/server";
-export async function POST(req:Request){const {email,password}=await req.json();
- const user=await db.user.findUnique({where:{email:String(email).toLowerCase()}});
- if(!user||!(await verifyPassword(password,user.passwordHash)))return NextResponse.json({error:"Invalid email or password"},{status:401});
- await createSession(user);return NextResponse.json({role:user.role,name:user.name});}
+import { db } from "@/lib/db"; import { verifyPassword, createSession } from "@/lib/auth";
+import { isEmail, requiredString, ValidationError } from "@/lib/validate";
+import { clientIp, isRateLimited, memoryFailures, recordMemoryFailure, clearMemoryFailures, LOGIN_WINDOW_MS } from "@/lib/rate-limit";
+import { NextResponse } from "next/server";
+export async function POST(req: Request) {
+  const ip = clientIp(req);
+  let email = "", password = "";
+  try { const b = await req.json();
+    email = requiredString(b?.email, "Email", 254).toLowerCase();
+    password = requiredString(b?.password, "Password", 200);
+    if (!isEmail(email)) throw new ValidationError("Invalid email or password");
+  } catch (e: any) { return NextResponse.json({ error: "Invalid email or password" }, { status: 401 }); }
+  const since = new Date(Date.now() - LOGIN_WINDOW_MS);
+  const [emailIpFails, ipFails] = await Promise.all([
+    db.loginAttempt.count({ where: { email, ipAddress: ip, success: false, createdAt: { gte: since } } }),
+    db.loginAttempt.count({ where: { ipAddress: ip, success: false, createdAt: { gte: since } } }),
+  ]).catch(() => [0, 0]);
+  const memKey = `${email}|${ip}`;
+  if (isRateLimited(Math.max(emailIpFails, memoryFailures(memKey)), ipFails))
+    return NextResponse.json({ error: "Too many failed sign-in attempts. Try again in 15 minutes." },
+      { status: 429, headers: { "retry-after": "900" } });
+  const user = await db.user.findUnique({ where: { email } });
+  const ok = !!user && (await verifyPassword(password, user.passwordHash));
+  await db.loginAttempt.create({ data: { email, ipAddress: ip, success: ok } }).catch(() => {});
+  if (!ok) { recordMemoryFailure(memKey);
+    return NextResponse.json({ error: "Invalid email or password" }, { status: 401 }); }
+  clearMemoryFailures(memKey);
+  await createSession(user!);
+  return NextResponse.json({ role: user!.role, name: user!.name });
+}

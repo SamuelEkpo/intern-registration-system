@@ -65,6 +65,7 @@ model User {
   mentorAssignments MentorAssignment[]
   evaluations       Evaluation[]
   auditLogs         AuditLog[]
+  activationTokens  ActivationToken[]
 }
 
 model Cohort {
@@ -198,15 +199,49 @@ model AuditLog {
   entity    String
   entityId  String
   detail    String?
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
   createdAt DateTime @default(now())
+
+  @@index([entity, entityId, createdAt])
+  @@index([actorId, createdAt])
 }
 
 model Notification {
+  id          String    @id @default(cuid())
+  toEmail     String
+  subject     String
+  body        String
+  status      String    @default("QUEUED")
+  attempts    Int       @default(0)
+  lastError   String?
+  nextRetryAt DateTime?
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+
+  @@index([status, nextRetryAt])
+}
+
+model ActivationToken {
   id        String    @id @default(cuid())
-  toEmail   String
-  subject   String
-  body      String
-  status    String    @default("QUEUED")
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
   createdAt DateTime  @default(now())
-  sentAt    DateTime?
+
+  @@index([userId])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ipAddress String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, ipAddress, createdAt])
+  @@index([ipAddress, createdAt])
 }

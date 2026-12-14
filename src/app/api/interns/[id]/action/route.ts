@@ -1,59 +1,199 @@
-import {db} from "@/lib/db";import {currentUser,hashPassword} from "@/lib/auth";import {audit} from "@/lib/audit";import {notify} from "@/lib/notify";
-import {assertTransition,agreementBody,completionLetter} from "@/lib/workflow";import {NextResponse} from "next/server";
-const SYSTEMS=["EMAIL","GITHUB","SLACK","VPN","EQUIPMENT","WIKI"] as const;
-export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){const {id}=await params;
- const u=await currentUser();if(!u)return NextResponse.json({error:"UNAUTHORIZED"},{status:401});
- const b=await req.json();const intern=await db.intern.findUnique({where:{id},include:{application:true,agreements:true,accessGrants:true,mentorAssignment:true}});
- if(!intern)return NextResponse.json({error:"Not found"},{status:404});
- const isHR=u.role==="HR_ADMIN",isMentor=u.role==="MENTOR"&&intern.mentorAssignment?.mentorId===u.id,isSelf=u.role==="INTERN"&&intern.email===u.email,isIT=u.role==="IT";
- try{
- switch(b.action){
-  case "mentorReview": if(!(isHR||u.role==="MENTOR"))throw new Error("UNAUTHORIZED");
-   await db.application.update({where:{internId:id},data:{mentorDecision:b.decision,mentorDecidedBy:u.id,mentorDecidedAt:new Date()}});break;
-  case "hrDecide": if(!isHR)throw new Error("UNAUTHORIZED");
-   await db.application.update({where:{internId:id},data:{hrDecision:b.decision,hrDecidedBy:u.id,hrDecidedAt:new Date()}});
-   if(b.decision==="APPROVED"){assertTransition(intern.status,"APPROVED");
-    const start=new Date();const end=new Date(start);end.setMonth(end.getMonth()+intern.durationMonths);
-    await db.intern.update({where:{id},data:{status:"APPROVED",startDate:start,endDate:end,eligibilityNotes:b.eligibilityNotes||null}});
-    for(const t of ["INTERNSHIP_AGREEMENT","NDA","IP_ASSIGNMENT"] as const)
-     await db.agreement.upsert({where:{internId_type:{internId:id,type:t}},create:{internId:id,type:t,body:agreementBody(t,intern.name)},update:{}});
-    if(!intern.userId){const temp=Math.random().toString(36).slice(2,10);
-     const user=await db.user.create({data:{name:intern.name,email:intern.email,role:"INTERN",passwordHash:await hashPassword(temp)}});
-     await db.intern.update({where:{id},data:{userId:user.id}});
-     await notify(intern.email,"Internship approved — sign your agreements",`Hi ${intern.name}, you are approved. Log in with ${intern.email} and temporary password ${temp}, then sign your agreement, NDA and IP assignment.`);}
-   } else {assertTransition(intern.status,"REJECTED");await db.intern.update({where:{id},data:{status:"REJECTED"}});}break;
-  case "sign": if(!isSelf)throw new Error("UNAUTHORIZED");
-   await db.agreement.update({where:{internId_type:{internId:id,type:b.type}},data:{signedAt:new Date(),signatureName:b.signatureName}});
-   const all=await db.agreement.findMany({where:{internId:id}});
-   if(all.length===3&&all.every(a=>a.signedAt)&&intern.status==="APPROVED"){assertTransition("APPROVED","ONBOARDED");
-    await db.intern.update({where:{id},data:{status:"ONBOARDED"}});
-    for(const s of SYSTEMS)await db.accessGrant.upsert({where:{internId_system:{internId:id,system:s}},create:{internId:id,system:s},update:{}});}break;
-  case "grantAccess": if(!(isHR||isIT))throw new Error("UNAUTHORIZED");
-   await db.accessGrant.update({where:{internId_system:{internId:id,system:b.system}},data:{grantedAt:new Date(),grantedBy:u.id,revokedAt:null}});break;
-  case "revokeAccess": if(!(isHR||isIT))throw new Error("UNAUTHORIZED");
-   await db.accessGrant.update({where:{internId_system:{internId:id,system:b.system}},data:{revokedAt:new Date(),revokedBy:u.id}});break;
-  case "assignMentor": if(!isHR)throw new Error("UNAUTHORIZED");
-   await db.mentorAssignment.upsert({where:{internId:id},create:{internId:id,mentorId:b.mentorId,team:b.team||"Engineering"},update:{mentorId:b.mentorId,team:b.team||"Engineering"}});break;
-  case "activate": if(!isHR)throw new Error("UNAUTHORIZED");assertTransition(intern.status,"ACTIVE");
-   await db.intern.update({where:{id},data:{status:"ACTIVE"}});break;
-  case "evaluate": if(!(isHR||isMentor))throw new Error("UNAUTHORIZED");
-   await db.evaluation.create({data:{internId:id,type:b.type,score:Number(b.score),notes:b.notes,submittedById:u.id}});
-   if(b.conversionFlag)await db.intern.update({where:{id},data:{conversionFlag:true}});break;
-  case "checkin": if(!isSelf)throw new Error("UNAUTHORIZED");
-   await db.weeklyCheckIn.create({data:{internId:id,weekOf:new Date(),notes:b.notes,projectUrl:b.projectUrl||null}});break;
-  case "attendance": if(!isSelf)throw new Error("UNAUTHORIZED");
-   await db.attendanceEntry.create({data:{internId:id,date:new Date(),type:b.type}});break;
-  case "complete": if(!isHR)throw new Error("UNAUTHORIZED");assertTransition(intern.status,"COMPLETED");
-   await db.intern.update({where:{id},data:{status:"COMPLETED"}});
-   await db.accessGrant.updateMany({where:{internId:id,revokedAt:null},data:{revokedAt:new Date(),revokedBy:u.id}});
-   await notify(intern.email,"Internship completed",completionLetter(intern.name,intern.track)+"\n\nPlease complete the exit survey in your dashboard.");break;
-  case "terminate": if(!isHR)throw new Error("UNAUTHORIZED");assertTransition(intern.status,"TERMINATED");
-   await db.intern.update({where:{id},data:{status:"TERMINATED"}});
-   await db.accessGrant.updateMany({where:{internId:id,revokedAt:null},data:{revokedAt:new Date(),revokedBy:u.id}});break;
-  case "exitSurvey": if(!isSelf)throw new Error("UNAUTHORIZED");
-   await db.intern.update({where:{id},data:{exitSurvey:b.text}});break;
-  default: return NextResponse.json({error:"Unknown action"},{status:400});
- }
- await audit(u.id,String(b.action).toUpperCase(),"Intern",id,JSON.stringify(b).slice(0,300));
- return NextResponse.json({ok:true});
- }catch(e:any){return NextResponse.json({error:e.message},{status:e.message==="UNAUTHORIZED"?403:400})}}
+import { db } from "@/lib/db"; import { currentUser, hashPassword } from "@/lib/auth";
+import { audit, auditMetaFromRequest } from "@/lib/audit";
+import { createNotification, deliverNotification } from "@/lib/notify";
+import { assertTransition, agreementBody, completionLetter, canMentorReview, canHrApprove } from "@/lib/workflow";
+import { enumValue, requiredString, optionalString, httpUrl, intInRange, ValidationError } from "@/lib/validate";
+import { newActivationToken } from "@/lib/activation";
+import { randomBytes } from "crypto"; import { NextResponse } from "next/server";
+const SYSTEMS = ["EMAIL", "GITHUB", "SLACK", "VPN", "EQUIPMENT", "WIKI"] as const;
+const AGREEMENTS = ["INTERNSHIP_AGREEMENT", "NDA", "IP_ASSIGNMENT"] as const;
+const DECISIONS = ["APPROVED", "REJECTED"] as const;
+const appUrl = () => (process.env.APP_URL || "https://intern-registration-system.onrender.com").replace(/\/$/, "");
+
+async function issueActivation(tx: any, userId: string, intern: any): Promise<string> {
+  const t = newActivationToken();
+  await tx.activationToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
+  await tx.activationToken.create({ data: { userId, tokenHash: t.hash, expiresAt: t.expiresAt } });
+  const n = await createNotification(intern.email, "Internship approved — activate your account",
+    `Hi ${intern.name}, you are approved. Activate your account and set your password within 72 hours: ${appUrl()}/activate?token=${t.raw}\nThen sign your agreement, NDA and IP assignment. This link works once.`, tx);
+  return n.id;
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const u = await currentUser();
+  if (!u) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  let b: any;
+  try { b = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }); }
+  const intern = await db.intern.findUnique({ where: { id },
+    include: { application: true, agreements: true, accessGrants: true, mentorAssignment: true } });
+  if (!intern) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const isHR = u.role === "HR_ADMIN";
+  const isMentor = canMentorReview(u, intern);
+  const isSelf = u.role === "INTERN" && intern.email === u.email;
+  const isIT = u.role === "IT";
+  const meta = auditMetaFromRequest(req, { action: String(b?.action || "") });
+  let notificationId: string | null = null;
+  try {
+    switch (b.action) {
+      case "mentorReview": {
+        if (!isMentor) throw new Error("UNAUTHORIZED"); // assigned mentor only
+        const decision = enumValue(b.decision, "Decision", DECISIONS);
+        if (intern.status !== "APPLIED" || !intern.application)
+          throw new ValidationError("Application is not awaiting mentor review");
+        await db.$transaction(async (tx) => {
+          await tx.application.update({ where: { internId: id },
+            data: { mentorDecision: decision, mentorDecidedBy: u.id, mentorDecidedAt: new Date() } });
+          await audit(u.id, "MENTOR_REVIEW", "Intern", id, decision, meta, tx);
+        });
+        break; }
+      case "hrDecide": {
+        if (!isHR) throw new Error("UNAUTHORIZED");
+        const decision = enumValue(b.decision, "Decision", DECISIONS);
+        if (!intern.application) throw new ValidationError("No application on file");
+        if (decision === "APPROVED" && !canHrApprove(intern.application))
+          throw new ValidationError("Mentor approval is required before HR approval");
+        assertTransition(intern.status, decision === "APPROVED" ? "APPROVED" : "REJECTED");
+        notificationId = await db.$transaction(async (tx) => {
+          await tx.application.update({ where: { internId: id },
+            data: { hrDecision: decision, hrDecidedBy: u.id, hrDecidedAt: new Date() } });
+          let nid: string | null = null;
+          if (decision === "APPROVED") {
+            const start = new Date(); const end = new Date(start);
+            end.setMonth(end.getMonth() + intern.durationMonths);
+            await tx.intern.update({ where: { id }, data: { status: "APPROVED", startDate: start, endDate: end,
+              eligibilityNotes: optionalString(b.eligibilityNotes, "Eligibility notes", 1000) } });
+            for (const t of AGREEMENTS)
+              await tx.agreement.upsert({ where: { internId_type: { internId: id, type: t } },
+                create: { internId: id, type: t, body: agreementBody(t, intern.name) }, update: {} });
+            let userId = intern.userId;
+            if (!userId) {
+              // Unusable random password; intern sets their own via activation link.
+              const user = await tx.user.create({ data: { name: intern.name, email: intern.email, role: "INTERN",
+                passwordHash: await hashPassword(randomBytes(32).toString("hex")) } });
+              userId = user.id;
+              await tx.intern.update({ where: { id }, data: { userId } });
+              nid = await issueActivation(tx, userId, intern);
+            }
+          } else {
+            await tx.intern.update({ where: { id }, data: { status: "REJECTED" } });
+          }
+          await audit(u.id, "HR_DECIDE", "Intern", id, decision, meta, tx);
+          return nid;
+        });
+        break; }
+      case "resendActivation": {
+        if (!isHR) throw new Error("UNAUTHORIZED");
+        if (!intern.userId) throw new ValidationError("Intern has no account yet");
+        notificationId = await db.$transaction(async (tx) => {
+          const nid = await issueActivation(tx, intern.userId!, intern);
+          await audit(u.id, "ACTIVATION_RESENT", "Intern", id, undefined, meta, tx);
+          return nid;
+        });
+        break; }
+      case "sign": {
+        if (!isSelf) throw new Error("UNAUTHORIZED");
+        const type = enumValue(b.type, "Agreement type", AGREEMENTS);
+        const signatureName = requiredString(b.signatureName, "Signature name", 120);
+        if (intern.status !== "APPROVED") throw new ValidationError("Agreements can only be signed after approval");
+        await db.$transaction(async (tx) => {
+          await tx.agreement.update({ where: { internId_type: { internId: id, type } },
+            data: { signedAt: new Date(), signatureName } });
+          const all = await tx.agreement.findMany({ where: { internId: id } });
+          if (all.length === 3 && all.every((a) => a.signedAt)) {
+            assertTransition("APPROVED", "ONBOARDED");
+            await tx.intern.update({ where: { id }, data: { status: "ONBOARDED" } });
+            for (const s of SYSTEMS)
+              await tx.accessGrant.upsert({ where: { internId_system: { internId: id, system: s } },
+                create: { internId: id, system: s }, update: {} });
+          }
+          await audit(u.id, "AGREEMENT_SIGNED", "Intern", id, type, meta, tx);
+        });
+        break; }
+      case "grantAccess": case "revokeAccess": {
+        if (!(isHR || isIT)) throw new Error("UNAUTHORIZED");
+        const system = enumValue(b.system, "System", SYSTEMS);
+        await db.accessGrant.update({ where: { internId_system: { internId: id, system } },
+          data: b.action === "grantAccess"
+            ? { grantedAt: new Date(), grantedBy: u.id, revokedAt: null, revokedBy: null }
+            : { revokedAt: new Date(), revokedBy: u.id } });
+        await audit(u.id, b.action.toUpperCase(), "Intern", id, system, meta);
+        break; }
+      case "assignMentor": {
+        if (!isHR) throw new Error("UNAUTHORIZED");
+        const mentorId = requiredString(b.mentorId, "Mentor", 64);
+        const mentor = await db.user.findUnique({ where: { id: mentorId } });
+        if (!mentor || mentor.role !== "MENTOR") throw new ValidationError("Selected user is not a mentor");
+        const team = optionalString(b.team, "Team", 120) || "Engineering";
+        await db.$transaction(async (tx) => {
+          await tx.mentorAssignment.upsert({ where: { internId: id },
+            create: { internId: id, mentorId, team }, update: { mentorId, team } });
+          await audit(u.id, "ASSIGN_MENTOR", "Intern", id, team, meta, tx);
+        });
+        break; }
+      case "activate": {
+        if (!isHR) throw new Error("UNAUTHORIZED");
+        assertTransition(intern.status, "ACTIVE");
+        await db.$transaction(async (tx) => {
+          await tx.intern.update({ where: { id }, data: { status: "ACTIVE" } });
+          await audit(u.id, "ACTIVATE", "Intern", id, undefined, meta, tx);
+        });
+        break; }
+      case "evaluate": {
+        if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        const type = enumValue(b.type, "Evaluation type", ["MIDPOINT", "FINAL"] as const);
+        const score = intInRange(b.score, "Score", 1, 10);
+        const notes = requiredString(b.notes, "Notes", 5000);
+        await db.$transaction(async (tx) => {
+          await tx.evaluation.create({ data: { internId: id, type, score, notes, submittedById: u.id } });
+          if (b.conversionFlag === true) await tx.intern.update({ where: { id }, data: { conversionFlag: true } });
+          await audit(u.id, "EVALUATE", "Intern", id, type, meta, tx);
+        });
+        break; }
+      case "checkin": {
+        if (!isSelf) throw new Error("UNAUTHORIZED");
+        const notes = requiredString(b.notes, "Notes", 5000);
+        const projectUrl = httpUrl(b.projectUrl, "Project URL");
+        await db.weeklyCheckIn.create({ data: { internId: id, weekOf: new Date(), notes, projectUrl } });
+        await audit(u.id, "CHECKIN", "Intern", id, undefined, meta);
+        break; }
+      case "attendance": {
+        if (!isSelf) throw new Error("UNAUTHORIZED");
+        const type = enumValue(b.type, "Attendance type", ["check-in", "leave"] as const);
+        await db.attendanceEntry.create({ data: { internId: id, date: new Date(), type } });
+        await audit(u.id, "ATTENDANCE", "Intern", id, type, meta);
+        break; }
+      case "complete": case "terminate": {
+        if (!isHR) throw new Error("UNAUTHORIZED");
+        const to = b.action === "complete" ? "COMPLETED" : "TERMINATED";
+        assertTransition(intern.status, to);
+        notificationId = await db.$transaction(async (tx) => {
+          await tx.intern.update({ where: { id }, data: { status: to } });
+          await tx.accessGrant.updateMany({ where: { internId: id, revokedAt: null },
+            data: { revokedAt: new Date(), revokedBy: u.id } });
+          let nid: string | null = null;
+          if (to === "COMPLETED") {
+            const n = await createNotification(intern.email, "Internship completed",
+              completionLetter(intern.name, intern.track) + "\n\nPlease complete the exit survey in your dashboard.", tx);
+            nid = n.id;
+          }
+          await audit(u.id, to, "Intern", id, undefined, meta, tx);
+          return nid;
+        });
+        break; }
+      case "exitSurvey": {
+        if (!isSelf) throw new Error("UNAUTHORIZED");
+        const text = requiredString(b.text, "Exit survey", 5000);
+        await db.intern.update({ where: { id }, data: { exitSurvey: text } });
+        await audit(u.id, "EXIT_SURVEY", "Intern", id, undefined, meta);
+        break; }
+      default:
+        return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+    }
+    if (notificationId) await deliverNotification(notificationId);
+    return NextResponse.json({ ok: true });
+  } catch (e: any) {
+    const status = e.message === "UNAUTHORIZED" ? 403 : 400;
+    return NextResponse.json({ error: e.message }, { status });
+  }
+}

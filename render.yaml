@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     buildCommand: npm ci && npx prisma generate && npm run build
-    startCommand: npx prisma db push --accept-data-loss && npm run db:seed && npm start
+    startCommand: node scripts/migrate.mjs && npm run db:seed && npm start
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -31,4 +31,10 @@ services:
       - key: GITHUB_CLIENT_ID
         sync: false
       - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: BUNNY_STORAGE_ZONE
+        sync: false
+      - key: BUNNY_STORAGE_KEY
+        sync: false
+      - key: BUNNY_STORAGE_HOST
         sync: false
