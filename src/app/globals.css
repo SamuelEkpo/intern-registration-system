@@ -27,3 +27,19 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 .ring b{background:#0a2338;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:13px}
 .row{display:flex;gap:16px;align-items:flex-start}.grow{flex:1}
 @media(max-width:760px){.dash{grid-template-columns:1fr}.side{position:static;display:flex;overflow-x:auto;gap:4px}.side a{white-space:nowrap}.top nav a{margin-left:10px}}
+:focus-visible{outline:3px solid #38e1c6;outline-offset:2px}
+.skip{position:absolute;left:-999px;top:0;background:#0e7fd6;color:#fff;padding:10px 16px;z-index:50}
+.skip:focus{left:8px;top:8px}
+.side a.active{background:rgba(255,255,255,.22)}
+.side-user{color:#d6f4ff;font-size:13px;font-weight:600}
+.side button{margin-top:14px}
+.actions{margin:8px 0}
+.chip-applied{background:#0e4a6e}.chip-approved{background:#0a6e5c}.chip-onboarded{background:#0d5aa8}
+.chip-active{background:#12b5a5;color:#04263b}.chip-completed{background:#14532d;color:#bbf7d0}
+.chip-terminated,.chip-rejected{background:#5c1a1a;color:#fecaca}
+fieldset{border:1px solid #17557f;border-radius:16px;margin:14px 0;padding:16px}
+legend{font-weight:800;color:#8ff5e4;padding:0 8px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:18px 0}
+.step b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#0e7fd6,#12b5a5);font-size:18px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:760px){.wrap{padding:18px 14px 40px}.hero{padding:36px 18px}.kpi b{font-size:28px}}

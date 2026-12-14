@@ -73,3 +73,35 @@ object storage before real applicants use it.
 ## Reminder scheduler & email (2026-12-14)
 - Daily reminders run from GitHub Actions (`.github/workflows/reminders.yml`, 07:00 UTC) calling `POST /api/reminders` with header `x-cron-secret`. Set the **same** `CRON_SECRET` value as a Render env var and a GitHub repo secret. HR can also trigger manually from the dashboard.
 - Email sending needs `BREVO_API_KEY` + verified sender `NOTIFY_FROM` set on Render; until then notifications are recorded in the outbox table only.
+
+## Google + GitHub login (OAuth)
+Server-side authorization-code flow, no extra dependency. Existing users
+(matched by verified provider email or linked provider id) keep their role;
+new OAuth users are created as INTERN only — staff roles are granted by HR
+admin, never via OAuth. Until credentials are set, the login buttons show
+"not configured yet".
+
+Setup (Samuel creates these; secrets go in Render env only, never chat/code):
+1. Google: Google Cloud Console → APIs & Services → Credentials → Create
+   OAuth client ID (Web application). Authorised redirect URI:
+   `https://intern-registration-system.onrender.com/api/auth/google/callback`
+   Set Render env `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+2. GitHub: Settings → Developer settings → OAuth Apps → New OAuth App.
+   Homepage URL `https://intern-registration-system.onrender.com`,
+   Authorization callback URL:
+   `https://intern-registration-system.onrender.com/api/auth/github/callback`
+   Set Render env `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.
+3. `APP_URL=https://intern-registration-system.onrender.com` (in render.yaml).
+
+## Structure (2026-12-14 restructure)
+- Public: `/` home, `/apply` application, `/login` email + Google/GitHub.
+- Dashboard (sidebar, role-aware): `/dashboard` overview KPIs/charts,
+  `/dashboard/interns` records + filters + workflow actions,
+  `/dashboard/my` intern self view, `/dashboard/cohorts` cohorts
+  (HR creates), `/dashboard/users` users & roles (HR only),
+  `/dashboard/audit` audit log (HR only).
+- Components: `src/components/DashShell.tsx` (sidebar + session),
+  `InternCard.tsx` (record + role-gated actions), `ui.tsx` (KPI/ring/chips).
+- Design system: navy/blue/teal in `src/app/globals.css`, rounded cards,
+  pills, progress rings, focus-visible, skip link, reduced-motion, mobile
+  sidebar collapses to a horizontal bar.

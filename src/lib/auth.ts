@@ -6,7 +6,7 @@ function sign(payload:any){const body=b64({alg:"HS256"})+"."+b64(payload);
  return body+"."+createHmac("sha256",secret()).update(body).digest("base64url")}
 export async function createSession(user:{id:string;email:string;role:string;name:string}){
  const token=sign({sub:user.id,email:user.email,role:user.role,name:user.name,exp:Math.floor(Date.now()/1000)+604800});
- (await cookies()).set("session",token,{httpOnly:true,sameSite:"lax",path:"/",maxAge:604800});}
+ (await cookies()).set("session",token,{httpOnly:true,sameSite:"lax",path:"/",maxAge:604800,secure:process.env.NODE_ENV==="production"});}
 export async function currentUser(){const t=(await cookies()).get("session")?.value;if(!t)return null;
  const[head,body,sig]=t.split(".");if(!sig)return null;
  const expected=createHmac("sha256",secret()).update(head+"."+body).digest("base64url");

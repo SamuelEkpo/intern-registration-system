@@ -57,6 +57,8 @@ model User {
   name              String
   email             String             @unique
   passwordHash      String
+  googleId          String?            @unique
+  githubId          String?            @unique
   role              Role
   createdAt         DateTime           @default(now())
   intern            Intern?
