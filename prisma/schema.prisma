@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  HR_ADMIN
+  MENTOR
+  INTERN
+  IT
+}
+
+enum InternStatus {
+  APPLIED
+  APPROVED
+  ONBOARDED
+  ACTIVE
+  COMPLETED
+  TERMINATED
+  REJECTED
+}
+
+enum Decision {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AgreementType {
+  INTERNSHIP_AGREEMENT
+  NDA
+  IP_ASSIGNMENT
+}
+
+enum AccessSystem {
+  EMAIL
+  GITHUB
+  SLACK
+  VPN
+  EQUIPMENT
+  WIKI
+}
+
+enum EvalType {
+  MIDPOINT
+  FINAL
+}
+
+model User {
+  id                String             @id @default(cuid())
+  name              String
+  email             String             @unique
+  passwordHash      String
+  role              Role
+  createdAt         DateTime           @default(now())
+  intern            Intern?
+  mentorAssignments MentorAssignment[]
+  evaluations       Evaluation[]
+  auditLogs         AuditLog[]
+}
+
+model Cohort {
+  id          String   @id @default(cuid())
+  name        String
+  intakeStart DateTime
+  intakeEnd   DateTime
+  tracks      String[]
+  isDemo      Boolean  @default(false)
+  interns     Intern[]
+}
+
+model Intern {
+  id               String            @id @default(cuid())
+  userId           String?           @unique
+  user             User?             @relation(fields: [userId], references: [id])
+  name             String
+  email            String            @unique
+  phone            String
+  university       String
+  course           String
+  graduationYear   Int
+  resumeUrl        String?
+  portfolioUrl     String?
+  track            String
+  cohortId         String
+  cohort           Cohort            @relation(fields: [cohortId], references: [id])
+  status           InternStatus      @default(APPLIED)
+  durationMonths   Int               @default(3)
+  startDate        DateTime?
+  endDate          DateTime?
+  eligibilityNotes String?
+  conversionFlag   Boolean           @default(false)
+  exitSurvey       String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  application      Application?
+  agreements       Agreement[]
+  accessGrants     AccessGrant[]
+  mentorAssignment MentorAssignment?
+  evaluations      Evaluation[]
+  attendance       AttendanceEntry[]
+  checkIns         WeeklyCheckIn[]
+}
+
+model Application {
+  id               String   @id @default(cuid())
+  internId         String   @unique
+  intern           Intern   @relation(fields: [internId], references: [id])
+  submittedAt      DateTime @default(now())
+  mentorDecision   Decision @default(PENDING)
+  mentorDecidedBy  String?
+  mentorDecidedAt  DateTime?
+  hrDecision       Decision @default(PENDING)
+  hrDecidedBy      String?
+  hrDecidedAt      DateTime?
+  notes            String?
+}
+
+model Agreement {
+  id            String        @id @default(cuid())
+  internId      String
+  intern        Intern        @relation(fields: [internId], references: [id])
+  type          AgreementType
+  body          String
+  signedAt      DateTime?
+  signatureName String?
+
+  @@unique([internId, type])
+}
+
+model AccessGrant {
+  id         String       @id @default(cuid())
+  internId   String
+  intern     Intern       @relation(fields: [internId], references: [id])
+  system     AccessSystem
+  grantedAt  DateTime?
+  grantedBy  String?
+  revokedAt  DateTime?
+  revokedBy  String?
+
+  @@unique([internId, system])
+}
+
+model MentorAssignment {
+  id         String   @id @default(cuid())
+  internId   String   @unique
+  intern     Intern   @relation(fields: [internId], references: [id])
+  mentorId   String
+  mentor     User     @relation(fields: [mentorId], references: [id])
+  team       String
+  assignedAt DateTime @default(now())
+}
+
+model Evaluation {
+  id            String   @id @default(cuid())
+  internId      String
+  intern        Intern   @relation(fields: [internId], references: [id])
+  type          EvalType
+  submittedById String
+  submittedBy   User     @relation(fields: [submittedById], references: [id])
+  score         Int
+  notes         String
+  createdAt     DateTime @default(now())
+}
+
+model AttendanceEntry {
+  id       String   @id @default(cuid())
+  internId String
+  intern   Intern   @relation(fields: [internId], references: [id])
+  date     DateTime
+  type     String
+  status   String   @default("RECORDED")
+}
+
+model WeeklyCheckIn {
+  id         String   @id @default(cuid())
+  internId   String
+  intern     Intern   @relation(fields: [internId], references: [id])
+  weekOf     DateTime
+  notes      String
+  projectUrl String?
+  createdAt  DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  action    String
+  entity    String
+  entityId  String
+  detail    String?
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  toEmail   String
+  subject   String
+  body      String
+  status    String    @default("QUEUED")
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+}

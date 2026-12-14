@@ -1,0 +1,4 @@
+import {PrismaClient} from "@/generated/prisma";
+const g=globalThis as unknown as {prisma?:PrismaClient};
+export const db:PrismaClient=g.prisma??new PrismaClient();
+if(process.env.NODE_ENV!=="production")g.prisma=db;

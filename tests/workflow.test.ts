@@ -1,0 +1,11 @@
+import {describe,it,expect} from "vitest";
+import {canTransition,assertTransition,can,endingSoon} from "../src/lib/workflow";
+describe("workflow",()=>{it("allows the spec pipeline",()=>{expect(canTransition("APPLIED","APPROVED")).toBe(true);
+ expect(canTransition("APPROVED","ONBOARDED")).toBe(true);expect(canTransition("ONBOARDED","ACTIVE")).toBe(true);
+ expect(canTransition("ACTIVE","COMPLETED")).toBe(true)});
+ it("blocks skipping stages",()=>{expect(canTransition("APPLIED","ACTIVE")).toBe(false);
+ expect(()=>assertTransition("COMPLETED","ACTIVE")).toThrow()});
+ it("RBAC",()=>{expect(can("HR_ADMIN","anything")).toBe(true);expect(can("INTERN","evaluate")).toBe(false);
+ expect(can("MENTOR","evaluate")).toBe(true);expect(can("IT","access")).toBe(true)});
+ it("flags ending soon",()=>{expect(endingSoon(new Date(Date.now()+5*864e5))).toBe(true);
+ expect(endingSoon(new Date(Date.now()+60*864e5))).toBe(false);expect(endingSoon(null)).toBe(false)})});
