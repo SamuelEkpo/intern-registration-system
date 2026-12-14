@@ -27,6 +27,7 @@ describe("login rate limiting", () => {
     expect(isRateLimited(LOGIN_MAX_FAILURES - 1, 0)).toBe(false);
     expect(isRateLimited(LOGIN_MAX_FAILURES, 0)).toBe(true);
     expect(isRateLimited(0, 20)).toBe(true);
+    expect(isRateLimited(0, 0, 8)).toBe(true);
   });
 });
 describe("CV upload signature", () => {
