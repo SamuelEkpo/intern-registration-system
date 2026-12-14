@@ -3,7 +3,7 @@ services:
     name: intern-registration-system
     runtime: node
     plan: free
-    buildCommand: npm install && npx prisma generate && npm run build
+    buildCommand: npm ci && npx prisma generate && npm run build
     startCommand: npx prisma db push && npm run db:seed && npm start
     envVars:
       - key: DATABASE_URL
@@ -15,4 +15,10 @@ services:
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: NOTIFY_FROM
         sync: false

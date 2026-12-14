@@ -69,3 +69,7 @@ object storage before real applicants use it.
   Certificate issuance stays in Sterling (completion + evaluation rules).
 - **Compliance:** confirm unpaid-internship legality locally and set a
   retention/deletion policy for rejected applicants before launch (spec §NFR).
+
+## Reminder scheduler & email (2026-12-14)
+- Daily reminders run from GitHub Actions (`.github/workflows/reminders.yml`, 07:00 UTC) calling `POST /api/reminders` with header `x-cron-secret`. Set the **same** `CRON_SECRET` value as a Render env var and a GitHub repo secret. HR can also trigger manually from the dashboard.
+- Email sending needs `BREVO_API_KEY` + verified sender `NOTIFY_FROM` set on Render; until then notifications are recorded in the outbox table only.

@@ -1,9 +1,8 @@
 "use client";import {useEffect,useState} from "react";
 const TRACKS=["frontend","backend","data","devops","product","design","ai-automation","cybersecurity"];
-export default function Apply(){const [cohorts,setCohorts]=useState<any[]>([]);const [msg,setMsg]=useState("");
- useEffect(()=>{fetch("/api/cohorts").then(r=>r.json()).then(setCohorts)},[]);
- async function submit(e:any){e.preventDefault();const r=await fetch("/api/apply",{method:"POST",body:new FormData(e.target)});
-  const d=await r.json();setMsg(r.ok?"Application received. Check your email for confirmation.":d.error)}
+export default function Apply(){const [cohorts,setCohorts]=useState<any[]>([]);const [msg,setMsg]=useState("");const [ok,setOk]=useState(false);const [busy,setBusy]=useState(false);
+ useEffect(()=>{fetch("/api/cohorts").then(r=>r.json()).then(d=>setCohorts(Array.isArray(d)?d:[])).catch(()=>setCohorts([]))},[]);
+ async function submit(e:any){e.preventDefault();setBusy(true);setMsg("");try{const r=await fetch("/api/apply",{method:"POST",body:new FormData(e.target)});const d=await r.json();setOk(r.ok);setMsg(r.ok?"Application received. We will be in touch about next steps.":(d.error||"Application failed"))}catch{setOk(false);setMsg("Network error — please try again")}setBusy(false)}
  return(<div className="card"><h1>Internship application</h1><form onSubmit={submit}>
  <div className="grid"><label>Full name<input name="name" required/></label><label>Email<input name="email" type="email" required/></label>
  <label>Phone<input name="phone" required/></label><label>University<input name="university" required/></label>
@@ -13,4 +12,4 @@ export default function Apply(){const [cohorts,setCohorts]=useState<any[]>([]);c
  <label>Cohort<select name="cohortId">{cohorts.map(c=><option key={c.id} value={c.id}>{c.name}{c.isDemo?" (demo)":""}</option>)}</select></label>
  <label>Duration (months)<select name="durationMonths"><option>3</option><option>6</option></select></label>
  <label>CV / resume (PDF, max 5MB)<input name="cv" type="file" accept=".pdf,.doc,.docx"/></label></div>
- {msg&&<p className="ok">{msg}</p>}<button>Submit application</button></form></div>)}
+ {cohorts.length===0&&<p className="muted">Loading cohorts… if none appear, applications are not open yet.</p>}{msg&&<p className={ok?"ok":"err"}>{msg}</p>}<button disabled={busy||cohorts.length===0}>{busy?"Submitting…":"Submit application"}</button></form></div>)}

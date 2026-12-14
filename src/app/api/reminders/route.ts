@@ -1,6 +1,10 @@
 import {db} from "@/lib/db";import {requireRole} from "@/lib/auth";import {notify} from "@/lib/notify";import {endingSoon} from "@/lib/workflow";import {NextResponse} from "next/server";
-// Call from cron (Render Cron Job) with an HR session, or wire CRON_SECRET later.
-export async function POST(){try{await requireRole("HR_ADMIN");
+// Called daily by GitHub Actions (.github/workflows/reminders.yml) with CRON_SECRET, or manually by HR from the dashboard.
+import {timingSafeEqual} from "crypto";
+function cronOk(req:Request){const secret=process.env.CRON_SECRET;if(!secret)return false;
+ const given=req.headers.get("x-cron-secret")||(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
+ const a=Buffer.from(given),b=Buffer.from(secret);return a.length===b.length&&timingSafeEqual(a,b)}
+export async function POST(req:Request){try{if(!cronOk(req))await requireRole("HR_ADMIN");
  const interns=await db.intern.findMany({where:{status:{in:["ACTIVE","ONBOARDED","APPROVED"]}},include:{agreements:true,evaluations:true}});
  let sent=0;for(const i of interns){
   if(endingSoon(i.endDate)){await notify(i.email,"Internship ending soon",`Hi ${i.name}, your internship ends ${i.endDate?.toDateString()}.`);sent++}

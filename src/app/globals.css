@@ -8,3 +8,4 @@ button{background:#2563eb;color:#fff;border:0;padding:10px 16px;border-radius:8p
 button.ghost{background:#22355a}.chip{display:inline-block;padding:2px 10px;border-radius:99px;background:#22355a;font-size:12px;margin-right:6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #22355a;text-align:left}
 .hero{padding:48px 0}.hero h1{font-size:44px;margin:0 0 12px}.muted{color:#9db4d0}.err{color:#ff9c9c}.ok{color:#8be28b}
+.btn{display:inline-block;background:#2563eb;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;margin:4px 4px 4px 0}.btn.ghost{background:#22355a}button:disabled{opacity:.6;cursor:wait}
