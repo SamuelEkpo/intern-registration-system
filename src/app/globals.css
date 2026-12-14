@@ -43,3 +43,6 @@ legend{font-weight:800;color:#8ff5e4;padding:0 8px}
 .step b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#0e7fd6,#12b5a5);font-size:18px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:760px){.wrap{padding:18px 14px 40px}.hero{padding:36px 18px}.kpi b{font-size:28px}}
+select{padding-right:38px;text-overflow:ellipsis}
+input[type=file]{padding:9px;color:#cfe9ff}
+input[type=file]::file-selector-button{background:linear-gradient(90deg,#0e7fd6,#12b5a5);color:#fff;border:0;padding:8px 14px;border-radius:99px;font-weight:700;cursor:pointer;margin-right:12px}
