@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     const now = new Date();
     // F-4: applicant reference number (retry on the vanishingly rare clash).
     let reference = newReference(now);
-    for (let i = 0; i < 5 && await db.intern.findUnique({ where: { reference } }); i++)
+    for (let i = 0; i < 5 && await db.intern.findFirst({ where: { reference } }); i++)
       reference = newReference(now);
     const { intern, notificationId } = await db.$transaction(async (tx) => {
       const intern = await tx.intern.create({ data: { ...data, cohortId: cohort.id, resumeUrl,
