@@ -3,12 +3,11 @@ import { audit, auditMetaFromRequest } from "@/lib/audit";
 import { createNotification, deliverNotification } from "@/lib/notify";
 import { assertTransition, agreementBody, completionLetter, canMentorReview, canHrApprove } from "@/lib/workflow";
 import { enumValue, requiredString, optionalString, httpUrl, intInRange, ValidationError } from "@/lib/validate";
-import { newActivationToken } from "@/lib/activation";
+import { issueActivation as issueActivationLink, appUrl } from "@/lib/activation";
 import { randomBytes } from "crypto"; import { NextResponse } from "next/server";
 const SYSTEMS = ["EMAIL", "GITHUB", "SLACK", "VPN", "EQUIPMENT", "WIKI"] as const;
 const AGREEMENTS = ["INTERNSHIP_AGREEMENT", "NDA", "IP_ASSIGNMENT"] as const;
 const DECISIONS = ["APPROVED", "REJECTED"] as const;
-const appUrl = () => (process.env.APP_URL || "https://intern-registration-system.onrender.com").replace(/\/$/, "");
 
 // F-4: stage-change notifications to the applicant via the outbox.
 async function stageNote(tx: any, intern: any, subject: string, body: string): Promise<string> {
@@ -18,12 +17,10 @@ async function stageNote(tx: any, intern: any, subject: string, body: string): P
 }
 
 async function issueActivation(tx: any, userId: string, intern: any): Promise<string> {
-  const t = newActivationToken();
-  await tx.activationToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
-  await tx.activationToken.create({ data: { userId, tokenHash: t.hash, expiresAt: t.expiresAt } });
-  const n = await createNotification(intern.email, "Internship approved — activate your account",
-    `Hi ${intern.name}, you are approved. Activate your account and set your password within 72 hours: ${appUrl()}/activate?token=${t.raw}\nThen sign your agreement, NDA and IP assignment. This link works once.`, tx);
-  return n.id;
+  const act = await issueActivationLink(tx, { userId, email: intern.email,
+    subject: "Internship approved — activate your account",
+    body: (url) => `Hi ${intern.name}, you are approved. Activate your account and set your password within 72 hours: ${url}\nThen sign your agreement, NDA and IP assignment. This link works once.` });
+  return act.notificationId;
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {

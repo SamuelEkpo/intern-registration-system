@@ -66,10 +66,12 @@ describe("input validation", () => {
     expect(() => validateApplication(get({ portfolioUrl: "javascript:alert(1)" }))).toThrow();
     expect(() => validateApplication(get({ name: "" }))).toThrow();
   });
-  it("cohort dates must be ordered; user role/password validated", () => {
+  it("cohort dates must be ordered; staff user role validated, no password", () => {
     expect(() => validateCohort({ name: "C", intakeStart: "2027-02-01", intakeEnd: "2027-01-01", tracks: [] })).toThrow();
     expect(validateCohort({ name: "C", intakeStart: "2027-01-01", intakeEnd: "2027-02-01", tracks: ["backend"] }).name).toBe("C");
-    expect(() => validateNewUser({ name: "X", email: "x@y.com", role: "SUPERUSER", password: "longenough1" })).toThrow();
-    expect(() => validateNewUser({ name: "X", email: "x@y.com", role: "MENTOR", password: "short" })).toThrow();
+    expect(() => validateNewUser({ name: "X", email: "x@y.com", role: "SUPERUSER" })).toThrow();
+    // Staff are created without a password — activation link instead.
+    expect(validateNewUser({ name: "X", email: "X@Y.com", role: "MENTOR" }))
+      .toEqual({ name: "X", email: "x@y.com", role: "MENTOR" });
   });
 });

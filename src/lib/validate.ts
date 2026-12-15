@@ -90,13 +90,11 @@ export const ROLES = ["HR_ADMIN", "MENTOR", "INTERN", "IT"] as const;
 export function validateNewUser(b: any) {
   const email = requiredString(b?.email, "Email", 254).toLowerCase();
   if (!isEmail(email)) throw new ValidationError("Email must be a valid email address");
-  const password = requiredString(b?.password, "Password", 200);
-  if (password.length < 10) throw new ValidationError("Password must be at least 10 characters");
+  // No password: staff set their own via a single-use activation link.
   return {
     name: requiredString(b?.name, "Name", 120),
     email,
     role: enumValue(b?.role, "Role", ROLES),
-    password,
   };
 }
 
