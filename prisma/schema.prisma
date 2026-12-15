@@ -66,6 +66,7 @@ model User {
   evaluations       Evaluation[]
   auditLogs         AuditLog[]
   activationTokens  ActivationToken[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 model Cohort {
@@ -99,6 +100,9 @@ model Intern {
   endDate          DateTime?
   eligibilityNotes String?
   conversionFlag   Boolean           @default(false)
+  reference        String?           @unique
+  consentPrivacyAt DateTime?
+  consentTermsAt   DateTime?
   exitSurvey       String?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
@@ -244,4 +248,16 @@ model LoginAttempt {
 
   @@index([email, ipAddress, createdAt])
   @@index([ipAddress, createdAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
