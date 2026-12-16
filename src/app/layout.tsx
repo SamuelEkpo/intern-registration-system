@@ -1,5 +1,6 @@
 import "./globals.css";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#0B1F35" };
 
 const SITE = process.env.APP_URL || "https://intern-registration-system.onrender.com";
 export const metadata: Metadata = {

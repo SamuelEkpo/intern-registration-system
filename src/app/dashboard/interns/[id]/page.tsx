@@ -53,7 +53,7 @@ export default function Profile({params}:{params:Promise<{id:string}>}){
    :"No mentor assigned yet. Assign one above and wait for their review, or approve now with an override — the selected mentor is assigned in the same step."}</p>
  <p><label>Override reason <input aria-label="Override reason" value={overrideReason}
    placeholder="e.g. Mentor activation pending; HR reviewed directly"
-   onChange={e=>setOverrideReason(e.target.value)} style={{minWidth:320}}/></label></p></>}
+   onChange={e=>setOverrideReason(e.target.value)} style={{minWidth:"min(320px,100%)"}}/></label></p></>}
  <p>
   <button onClick={()=>mentorApproved
     ?act(i.id,{action:"hrDecide",decision:"APPROVED"},"Approved. Activation link sent to the intern.")

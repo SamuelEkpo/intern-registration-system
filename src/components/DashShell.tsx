@@ -41,4 +41,16 @@ export default function DashShell({children}:{children:React.ReactNode}){
     <div className="dash-profile"><span className="avatar">{initials}</span>
      <span><b>{me?.name||"Loading…"}</b><small>{me?me.role.replaceAll("_"," "):""}</small></span></div>
    </div>
-   {children}</section></div>);}
+   {children}</section>
+  <nav className="mobile-nav" aria-label="Workspace mobile">
+   {links.map(([href,label,icon])=><a key={href} href={href}
+     className={path===href||(href==="/dashboard/interns"&&path.startsWith("/dashboard/interns/"))?"active":""}
+     aria-current={path===href?"page":undefined}><span aria-hidden="true">{icon}</span>
+     <em>{label.replace("Applicants & interns","Interns").replace("Application review","Reviews")
+       .replace("Cohorts & tracks","Cohorts").replace("Access provisioning","Access")
+       .replace("Provisioning tasks","Access").replace("Users & roles","Users")
+       .replace("Audit log","Audit").replace("Mentor portal","Mentor")
+       .replace("My assigned interns","Interns").replace("Intern directory","Interns")
+       .replace("My profile & documents","Profile")}</em></a>)}
+   <button onClick={signOut} aria-label="Sign out"><span aria-hidden="true">↪</span><em>Sign out</em></button>
+  </nav></div>);}

@@ -14,12 +14,12 @@ export default function Users(){const me=useMe();const [users,setUsers]=useState
   else{setMsg(d.error||"Could not resend activation link");setLink("")}}
  if(me&&me.role!=="HR_ADMIN")return(<><h1>Users & roles</h1><div className="card">
  <p>Restricted to HR admin. Staff roles (mentor, IT, HR) are granted here — never via Google/GitHub sign-in.</p></div></>);
- return(<><h1>Users & roles</h1><div className="card"><table><thead><tr>
+ return(<><h1>Users & roles</h1><div className="card"><div className="table-wrap"><table><thead><tr>
  <th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
  <tbody>{users.map(u=><tr key={u.id}><td>{u.name}</td><td>{u.email}</td>
  <td><span className="chip">{u.role.replaceAll("_"," ")}</span></td>
  <td>{u.activationPending?<span className="chip">Activation pending</span>:<span className="muted">Active</span>}</td>
- <td>{u.role!=="INTERN"&&<button type="button" onClick={()=>resend(u)}>Resend activation link</button>}</td></tr>)}</tbody></table>
+ <td>{u.role!=="INTERN"&&<button type="button" onClick={()=>resend(u)}>Resend activation link</button>}</td></tr>)}</tbody></table></div>
  {users.length===0&&<p className="muted">No users loaded.</p>}</div>
  <div className="card"><h3>Create staff user</h3>
  <p className="muted">No temporary password: they receive a single-use activation link (valid 72 hours) and set their own password.</p>
