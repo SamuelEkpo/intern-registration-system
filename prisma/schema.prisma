@@ -116,6 +116,8 @@ model Intern {
   taskSubmissions  TaskSubmission[]
   projectAssignments ProjectAssignment[]
   certificate      Certificate?
+  weeklyTasks      WeeklyTask[]
+  retentionRecommendation String?
 }
 
 model Application {
@@ -274,8 +276,24 @@ model TaskSubmission {
   url       String?
   weekOf    DateTime @default(now())
   status    String   @default("SUBMITTED")
+  feedback  String?
+  score     Int?
+  reviewedBy String?
+  reviewedAt DateTime?
   createdAt DateTime @default(now())
   @@index([internId, createdAt])
+}
+model WeeklyTask {
+  id String @id @default(cuid())
+  internId String
+  intern Intern @relation(fields:[internId],references:[id])
+  title String
+  description String
+  dueDate DateTime?
+  status String @default("ASSIGNED")
+  assignedBy String?
+  createdAt DateTime @default(now())
+  @@index([internId,createdAt])
 }
 model ProjectAssignment {
   id          String    @id @default(cuid())

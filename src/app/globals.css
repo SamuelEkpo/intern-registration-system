@@ -175,3 +175,23 @@ button,.btn{min-height:44px}
 @media(max-width:700px){.pastel-dash{grid-template-columns:1fr;padding:14px}.rail{flex-direction:row;position:static;min-height:0;overflow-x:auto}
 .rail nav{flex-direction:row}.rail-foot{flex-direction:row;margin:0}.welcome-cards{grid-template-columns:1fr}
 .column-chart{gap:8px}.column small{font-size:9px}}
+
+/* Mentor portal — purple teammate style (Samuel reference) */
+.mentor{color:#1c1c1c}.mentor h1{font-size:32px}
+.mentor-brand{font-weight:900;color:#7c3aed;margin:0}
+.mentor-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
+.mentor-create{background:#9333ea;color:#fff;border-radius:99px;padding:12px 22px;font-weight:800}
+.mentor-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin:20px 0}
+.mstat{background:#f6f4fa;border-radius:20px;padding:22px}
+.mstat small{color:#555;font-weight:700}.mstat b{display:block;font-size:44px;color:#7c3aed;line-height:1.1}
+.mstat span{color:#666;font-size:13px}.mstat.purple{background:#9333ea;color:#fff}
+.mstat.purple small,.mstat.purple span{color:#eadcff}.mstat.purple b{color:#d9f99d}
+.mentor-row{display:grid;grid-template-columns:1fr 1.4fr;gap:18px;margin:18px 0}
+.mentor-panel{background:#f8f7fb;border-radius:22px;padding:24px;margin:18px 0}
+.mentor-row .mentor-panel{margin:0}
+.mentor-ring{width:230px;height:230px;border-radius:50%;display:grid;place-items:center;margin:18px auto}
+.mentor-ring>div{background:#f8f7fb;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;text-align:center}
+.mentor-ring b{font-size:42px;color:#7c3aed;display:block}
+.purple-btn{background:#9333ea!important}.purple-btn:hover{background:#7c3aed!important}
+.review-card{background:#fff;border-radius:18px;padding:18px;margin:14px 0}
+@media(max-width:900px){.mentor-row{grid-template-columns:1fr}}

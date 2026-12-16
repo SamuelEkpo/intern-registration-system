@@ -228,6 +228,45 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         if (intern.status !== "COMPLETED") throw new ValidationError("Certificates are issued on completion");
         await txCertificate(id);
         break; }
+      case "assignWeeklyTask": {
+        if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        const due = b.dueDate ? new Date(b.dueDate) : null;
+        if (due && isNaN(+due)) throw new ValidationError("Invalid due date");
+        await db.weeklyTask.create({ data: { internId: id,
+          title: requiredString(b.title, "Task title", 200),
+          description: requiredString(b.description, "Task description", 5000),
+          dueDate: due, assignedBy: u.id } });
+        await audit(u.id, "WEEKLY_TASK_ASSIGNED", "Intern", id, undefined, meta);
+        break; }
+      case "reviewSubmission": {
+        if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        const submissionId = requiredString(b.submissionId, "Submission", 64);
+        const status = enumValue(b.status, "Review status", ["APPROVED", "CHANGES_REQUESTED"] as const);
+        const sub = await db.taskSubmission.findUnique({ where: { id: submissionId } });
+        if (!sub || sub.internId !== id) throw new ValidationError("Submission not found for this intern");
+        await db.taskSubmission.update({ where: { id: submissionId }, data: { status,
+          feedback: requiredString(b.feedback, "Feedback", 5000),
+          score: b.score === undefined || b.score === "" ? null : intInRange(b.score, "Score", 1, 10),
+          reviewedBy: u.id, reviewedAt: new Date() } });
+        await audit(u.id, "SUBMISSION_REVIEWED", "Intern", id, status, meta);
+        break; }
+      case "recordAttendance": {
+        if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        const type = enumValue(b.type, "Attendance type", ["present", "absent", "late", "leave"] as const);
+        const date = b.date ? new Date(b.date) : new Date();
+        if (isNaN(+date)) throw new ValidationError("Invalid date");
+        await db.attendanceEntry.create({ data: { internId: id, date, type, status: "RECORDED" } });
+        await audit(u.id, "ATTENDANCE_RECORDED", "Intern", id, type, meta);
+        break; }
+      case "recommendRetention": {
+        if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        const recommendation = enumValue(b.recommendation, "Recommendation", ["RETAIN", "CONSIDER", "NOT_RECOMMENDED"] as const);
+        const note = requiredString(b.note, "Retention note", 2000);
+        await db.intern.update({ where: { id }, data: {
+          retentionRecommendation: recommendation + ": " + note,
+          conversionFlag: recommendation === "RETAIN" } });
+        await audit(u.id, "RETENTION_RECOMMENDED", "Intern", id, recommendation, meta);
+        break; }
       case "exitSurvey": {
         if (!isSelf) throw new Error("UNAUTHORIZED");
         const text = requiredString(b.text, "Exit survey", 5000);

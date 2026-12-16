@@ -4,8 +4,8 @@ export function useMe(){const [me,setMe]=useState<any>(null);
  return me;}
 type Link=[string,string,string];
 const NAV:Record<string,Link[]> ={
- HR_ADMIN:[["/dashboard","Dashboard","▦"],["/dashboard/interns","Applicants & interns","◎"],["/dashboard/reviews","Application review","▤"],["/dashboard/cohorts","Cohorts & tracks","◉"],["/dashboard/provisioning","Access provisioning","⬢"],["/dashboard/users","Users & roles","⚙"],["/dashboard/audit","Audit log","☰"]],
- MENTOR:[["/dashboard","Dashboard","▦"],["/dashboard/reviews","Reviews","▤"],["/dashboard/interns","My assigned interns","◎"]],
+ HR_ADMIN:[["/dashboard/mentor","Mentor portal","⬢"],["/dashboard","Dashboard","▦"],["/dashboard/interns","Applicants & interns","◎"],["/dashboard/reviews","Application review","▤"],["/dashboard/cohorts","Cohorts & tracks","◉"],["/dashboard/provisioning","Access provisioning","⬢"],["/dashboard/users","Users & roles","⚙"],["/dashboard/audit","Audit log","☰"]],
+ MENTOR:[["/dashboard/mentor","Mentor portal","⬢"],["/dashboard","Dashboard","▦"],["/dashboard/reviews","Reviews","▤"],["/dashboard/interns","My assigned interns","◎"]],
  INTERN:[["/dashboard","Dashboard","▦"],["/dashboard/my","My profile & documents","◎"]],
  IT:[["/dashboard","Dashboard","▦"],["/dashboard/provisioning","Provisioning tasks","⬢"],["/dashboard/interns","Intern directory","◎"]]};
 export default function DashShell({children}:{children:React.ReactNode}){

@@ -7,5 +7,5 @@ export async function GET(req:Request){const u=await currentUser();if(!u)return 
  if(q.get("university"))where.university={contains:q.get("university")!,mode:"insensitive"};
  if(u.role==="MENTOR")where.mentorAssignment={mentorId:u.id};
  if(u.role==="INTERN")where.email=u.email;
- const interns=await db.intern.findMany({where,include:{cohort:true,application:true,mentorAssignment:{include:{mentor:{select:{name:true,email:true}}}},agreements:true,accessGrants:true,evaluations:true,attendance:{orderBy:{date:'desc'}},checkIns:{orderBy:{createdAt:'desc'}},taskSubmissions:{orderBy:{createdAt:'desc'}},projectAssignments:{orderBy:{createdAt:'desc'}},certificate:true},orderBy:{createdAt:"desc"}});
+ const interns=await db.intern.findMany({where,include:{cohort:true,application:true,mentorAssignment:{include:{mentor:{select:{name:true,email:true}}}},agreements:true,accessGrants:true,evaluations:true,attendance:{orderBy:{date:'desc'}},checkIns:{orderBy:{createdAt:'desc'}},taskSubmissions:{orderBy:{createdAt:'desc'}},projectAssignments:{orderBy:{createdAt:'desc'}},certificate:true,weeklyTasks:{orderBy:{createdAt:'desc'}}},orderBy:{createdAt:"desc"}});
  return NextResponse.json(interns.map(i=>({...i,resumeUrl:i.resumeUrl?`/api/interns/${i.id}/cv`:null})));}
