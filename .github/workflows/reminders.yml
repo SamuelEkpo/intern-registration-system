@@ -1,0 +1,28 @@
+name: Daily reminders
+
+on:
+  schedule:
+    # 08:00 UTC = 09:00 Africa/Lagos (UTC+1, no daylight saving)
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Send deadline reminders
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          test -n "$CRON_SECRET"
+          base_url="${APP_URL:-https://intern-registration-system.onrender.com}"
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-delay 30 --retry-all-errors --max-time 180 \
+            -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            "$base_url/api/reminders"
