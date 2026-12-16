@@ -1,0 +1,10 @@
+import {describe,it,expect} from "vitest";
+import {newTotpSecret,totpCode,verifyTotp,encryptSecret,decryptSecret} from "@/lib/totp";
+import {summarise,toCsv,aiDraft} from "@/lib/analytics";
+describe("MFA TOTP",()=>{it("verifies current code, rejects wrong",()=>{const s=newTotpSecret();
+ expect(verifyTotp(s,totpCode(s))).toBe(true);expect(verifyTotp(s,"000000")).toBe(totpCode(s)==="000000")});
+ it("encrypts secret at rest",()=>{const s=newTotpSecret();const e=encryptSecret(s);expect(e).not.toContain(s);expect(decryptSecret(e)).toBe(s)})});
+describe("analytics",()=>{it("summarises real records",()=>{const s=summarise([{status:"COMPLETED",track:"AI",cohort:{name:"2026 Cohort"},evaluations:[{score:8,type:"FINAL"}],conversionFlag:true,mentorAssignment:{}}] as any);
+ expect(s.total).toBe(1);expect(s.completionRate).toBe(100);expect(s.avgScore).toBe(8)});
+ it("csv escapes",()=>{expect(toCsv([{a:'x"y'}])).toContain('"x""y"')});
+ it("ai draft makes no decision",()=>{expect(aiDraft("summary",{name:"A",track:"AI",status:"APPLIED"})).toContain("no recommendation")})});

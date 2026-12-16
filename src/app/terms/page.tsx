@@ -56,7 +56,7 @@ export default function Terms() {
 
       <h2>Contact and governing law</h2>
       <p>Questions about these terms:{" "}
-      <a href="mailto:samueljackie157@gmail.com">samueljackie157@gmail.com</a>. The programme
+      <a href={`mailto:${process.env.SUPPORT_EMAIL||"samueljackie157@gmail.com"}`}>{process.env.SUPPORT_EMAIL||"samueljackie157@gmail.com"}</a>. The programme
       is operated from Nigeria, and these terms are governed by Nigerian law.</p>
     </article>
   );

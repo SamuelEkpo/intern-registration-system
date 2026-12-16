@@ -14,4 +14,6 @@ export async function POST(req:Request){try{if(!cronOk(req))await requireRole("H
  let anonymised=0;for(const i of expired){if(i.resumeUrl)await deleteCv(i.resumeUrl);
   await db.intern.update({where:{id:i.id},data:{name:"Deleted applicant",email:anonymisedEmail(i.id),phone:"",resumeUrl:null,portfolioUrl:null}});
   await audit(null,"RETENTION_ANONYMISED","Intern",i.id,"12-month retention").catch(()=>{});anonymised++}
- const retried=await retryPendingNotifications();return NextResponse.json({sent,retried,anonymised});}catch{return NextResponse.json({error:"UNAUTHORIZED"},{status:403})}}
+ const stale=await db.intern.findMany({where:{status:"APPLIED",createdAt:{lt:new Date(Date.now()-3*864e5)}},include:{mentorAssignment:{include:{mentor:true}}}});
+ let overdueReviews=0;for(const i of stale){if(i.mentorAssignment){await notify(i.mentorAssignment.mentor.email,"Overdue intern review",`Please review ${i.name} (${i.track}), applied ${i.createdAt.toDateString()}.`);overdueReviews++}}
+ const retried=await retryPendingNotifications();return NextResponse.json({sent,retried,anonymised,overdueReviews});}catch{return NextResponse.json({error:"UNAUTHORIZED"},{status:403})}}

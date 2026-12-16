@@ -60,6 +60,8 @@ model User {
   googleId          String?            @unique
   githubId          String?            @unique
   role              Role
+  mfaSecret         String?
+  mfaEnabledAt      DateTime?
   createdAt         DateTime           @default(now())
   intern            Intern?
   mentorAssignments MentorAssignment[]

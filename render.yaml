@@ -38,3 +38,13 @@ services:
         sync: false
       - key: BUNNY_STORAGE_HOST
         sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: PRIVACY_EMAIL
+        sync: false
+      - key: DEX_CLIENT_ID
+        sync: false
+      - key: DEX_ISSUER
+        sync: false
+      - key: DEX_CALLBACK_URL
+        sync: false

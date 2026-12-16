@@ -4,10 +4,10 @@ export function useMe(){const [me,setMe]=useState<any>(null);
  return me;}
 type Link=[string,string,string];
 const NAV:Record<string,Link[]> ={
- HR_ADMIN:[["/dashboard/mentor","Mentor portal","⬢"],["/dashboard","Dashboard","▦"],["/dashboard/interns","Applicants & interns","◎"],["/dashboard/reviews","Application review","▤"],["/dashboard/cohorts","Cohorts & tracks","◉"],["/dashboard/provisioning","Access provisioning","⬢"],["/dashboard/users","Users & roles","⚙"],["/dashboard/audit","Audit log","☰"]],
- MENTOR:[["/dashboard/mentor","Mentor portal","⬢"],["/dashboard","Dashboard","▦"],["/dashboard/reviews","Reviews","▤"],["/dashboard/interns","My assigned interns","◎"]],
+ HR_ADMIN:[["/dashboard/mentor","Mentor portal","⬢"],["/dashboard","Dashboard","▦"],["/dashboard/interns","Applicants & interns","◎"],["/dashboard/reviews","Application review","▤"],["/dashboard/cohorts","Cohorts & tracks","◉"],["/dashboard/provisioning","Access provisioning","⬢"],["/dashboard/users","Users & roles","⚙"],["/dashboard/audit","Audit log","☰"],["/dashboard/analytics","Analytics","▥"],["/dashboard/security","Security / MFA","⚿"]],
+ MENTOR:[["/dashboard/mentor","Mentor portal","⬢"],["/dashboard","Dashboard","▦"],["/dashboard/reviews","Reviews","▤"],["/dashboard/interns","My assigned interns","◎"],["/dashboard/security","Security / MFA","⚿"]],
  INTERN:[["/dashboard","Dashboard","▦"],["/dashboard/my","My profile & documents","◎"]],
- IT:[["/dashboard","Dashboard","▦"],["/dashboard/provisioning","Provisioning tasks","⬢"],["/dashboard/interns","Intern directory","◎"]]};
+ IT:[["/dashboard","Dashboard","▦"],["/dashboard/provisioning","Provisioning tasks","⬢"],["/dashboard/interns","Intern directory","◎"],["/dashboard/security","Security / MFA","⚿"]]};
 export default function DashShell({children}:{children:React.ReactNode}){
  const me=useMe();const path=usePathname();const [dark,setDark]=useState(false);const [q,setQ]=useState("");
  useEffect(()=>{const t=localStorage.getItem("theme")==="dark";setDark(t);

@@ -16,7 +16,7 @@ export default function Privacy() {
       <h2>Who is responsible for your data</h2>
       <p>The programme team operating this system decides why and how your data is used.
       For any privacy question or request, contact{" "}
-      <a href="mailto:samueljackie157@gmail.com">samueljackie157@gmail.com</a>.</p>
+      <a href={`mailto:${process.env.SUPPORT_EMAIL||"samueljackie157@gmail.com"}`}>{process.env.SUPPORT_EMAIL||"samueljackie157@gmail.com"}</a>.</p>
 
       <h2>What we collect</h2>
       <ul>
@@ -79,7 +79,7 @@ export default function Privacy() {
       <h2>Your rights</h2>
       <p>Under the NDPA you may ask to access your data, correct it, delete it, restrict or
       object to its use, and withdraw consent. Email{" "}
-      <a href="mailto:samueljackie157@gmail.com">samueljackie157@gmail.com</a> from the
+      <a href={`mailto:${process.env.SUPPORT_EMAIL||"samueljackie157@gmail.com"}`}>{process.env.SUPPORT_EMAIL||"samueljackie157@gmail.com"}</a> from the
       address you applied with and we will respond. If you believe your data has been
       mishandled, you may also complain to the Nigeria Data Protection Commission.</p>
 

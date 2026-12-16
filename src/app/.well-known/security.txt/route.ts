@@ -1,6 +1,6 @@
 export function GET() {
   const body = [
-    "Contact: mailto:samueljackie157@gmail.com",
+    `Contact: mailto:${process.env.SUPPORT_EMAIL||"samueljackie157@gmail.com"}`,
     "Expires: 2027-12-16T00:00:00.000Z",
     "Preferred-Languages: en",
     "Canonical: https://intern-registration-system.onrender.com/.well-known/security.txt",
