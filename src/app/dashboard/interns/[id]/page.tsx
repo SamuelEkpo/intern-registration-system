@@ -38,6 +38,7 @@ export default function Profile({params}:{params:Promise<{id:string}>}){
   <button className="ghost" onClick={()=>act(i.id,{action:"resendActivation"})}>Resend activation link</button>
   <button className="ghost" onClick={()=>act(i.id,{action:"complete"})}>Complete + offboard</button>
   <button className="danger" onClick={()=>act(i.id,{action:"terminate"})}>Terminate</button></p>}
+ {(role==="HR_ADMIN"||role==="MENTOR")&&<p><button className="ghost" onClick={()=>{const title=prompt("Project title")||"";const description=prompt("Project description")||"";const dueDate=prompt("Due date YYYY-MM-DD (optional)")||"";if(title&&description)act(i.id,{action:"assignProject",title,description,dueDate})}}>Assign project</button></p>}
  {role==="HR_ADMIN"&&mentors.length>0&&<><h3>Mentor assignment</h3><p>{mentors.map(m=>
   <button className="ghost" key={m.id} onClick={()=>act(i.id,{action:"assignMentor",mentorId:m.id,
    team:prompt("Team")||"Engineering"})}>Assign: {m.name}</button>)}</p></>}

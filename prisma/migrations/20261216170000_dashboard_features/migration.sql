@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS "TaskSubmission" ("id" TEXT NOT NULL, "internId" TEXT NOT NULL, "title" TEXT NOT NULL, "notes" TEXT NOT NULL, "url" TEXT, "weekOf" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "status" TEXT NOT NULL DEFAULT 'SUBMITTED', "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "TaskSubmission_pkey" PRIMARY KEY ("id"));
+CREATE TABLE IF NOT EXISTS "ProjectAssignment" ("id" TEXT NOT NULL, "internId" TEXT NOT NULL, "title" TEXT NOT NULL, "description" TEXT NOT NULL, "dueDate" TIMESTAMP(3), "status" TEXT NOT NULL DEFAULT 'ASSIGNED', "createdBy" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "ProjectAssignment_pkey" PRIMARY KEY ("id"));
+CREATE TABLE IF NOT EXISTS "LearningResource" ("id" TEXT NOT NULL, "title" TEXT NOT NULL, "description" TEXT NOT NULL, "url" TEXT NOT NULL, "track" TEXT, "createdBy" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "LearningResource_pkey" PRIMARY KEY ("id"));
+CREATE TABLE IF NOT EXISTS "Certificate" ("id" TEXT NOT NULL, "internId" TEXT NOT NULL, "code" TEXT NOT NULL, "issuedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "Certificate_pkey" PRIMARY KEY ("id"));
+CREATE UNIQUE INDEX IF NOT EXISTS "Certificate_internId_key" ON "Certificate"("internId");
+CREATE UNIQUE INDEX IF NOT EXISTS "Certificate_code_key" ON "Certificate"("code");
+CREATE INDEX IF NOT EXISTS "TaskSubmission_internId_createdAt_idx" ON "TaskSubmission"("internId","createdAt");
+CREATE INDEX IF NOT EXISTS "ProjectAssignment_internId_createdAt_idx" ON "ProjectAssignment"("internId","createdAt");
+DO $$ BEGIN ALTER TABLE "TaskSubmission" ADD CONSTRAINT "TaskSubmission_internId_fkey" FOREIGN KEY ("internId") REFERENCES "Intern"("id") ON DELETE RESTRICT ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN ALTER TABLE "ProjectAssignment" ADD CONSTRAINT "ProjectAssignment_internId_fkey" FOREIGN KEY ("internId") REFERENCES "Intern"("id") ON DELETE RESTRICT ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN ALTER TABLE "Certificate" ADD CONSTRAINT "Certificate_internId_fkey" FOREIGN KEY ("internId") REFERENCES "Intern"("id") ON DELETE RESTRICT ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;

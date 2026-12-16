@@ -23,6 +23,10 @@ async function issueActivation(tx: any, userId: string, intern: any): Promise<st
   return act.notificationId;
 }
 
+async function txCertificate(internId: string) {
+  const code = "IRS-CERT-" + randomBytes(6).toString("hex").toUpperCase();
+  return db.certificate.upsert({ where: { internId }, create: { internId, code }, update: {} });
+}
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const u = await currentUser();
@@ -188,6 +192,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             data: { revokedAt: new Date(), revokedBy: u.id } });
           let nid: string | null = null;
           if (to === "COMPLETED") {
+            await tx.certificate.upsert({ where: { internId: id },
+              create: { internId: id, code: "IRS-CERT-" + randomBytes(6).toString("hex").toUpperCase() }, update: {} });
             const n = await createNotification(intern.email, "Internship completed",
               completionLetter(intern.name, intern.track) + "\n\nPlease complete the exit survey in your dashboard.", tx);
             nid = n.id;
@@ -198,6 +204,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           await audit(u.id, to, "Intern", id, undefined, meta, tx);
           return nid!;
         }));
+        break; }
+      case "submitTask": {
+        if (!isSelf) throw new Error("UNAUTHORIZED");
+        await db.taskSubmission.create({ data: { internId: id,
+          title: requiredString(b.title, "Task title", 200),
+          notes: requiredString(b.notes, "Submission notes", 5000),
+          url: httpUrl(b.url, "Submission URL") } });
+        await audit(u.id, "TASK_SUBMITTED", "Intern", id, undefined, meta);
+        break; }
+      case "assignProject": {
+        if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        const due = b.dueDate ? new Date(b.dueDate) : null;
+        if (due && isNaN(+due)) throw new ValidationError("Invalid due date");
+        await db.projectAssignment.create({ data: { internId: id,
+          title: requiredString(b.title, "Project title", 200),
+          description: requiredString(b.description, "Project description", 5000),
+          dueDate: due, createdBy: u.id } });
+        await audit(u.id, "PROJECT_ASSIGNED", "Intern", id, undefined, meta);
+        break; }
+      case "issueCertificate": {
+        if (!isHR) throw new Error("UNAUTHORIZED");
+        if (intern.status !== "COMPLETED") throw new ValidationError("Certificates are issued on completion");
+        await txCertificate(id);
         break; }
       case "exitSurvey": {
         if (!isSelf) throw new Error("UNAUTHORIZED");

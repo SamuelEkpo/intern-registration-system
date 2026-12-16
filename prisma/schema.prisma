@@ -113,6 +113,9 @@ model Intern {
   evaluations      Evaluation[]
   attendance       AttendanceEntry[]
   checkIns         WeeklyCheckIn[]
+  taskSubmissions  TaskSubmission[]
+  projectAssignments ProjectAssignment[]
+  certificate      Certificate?
 }
 
 model Application {
@@ -260,4 +263,45 @@ model PasswordResetToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+model TaskSubmission {
+  id        String   @id @default(cuid())
+  internId  String
+  intern    Intern   @relation(fields: [internId], references: [id])
+  title     String
+  notes     String
+  url       String?
+  weekOf    DateTime @default(now())
+  status    String   @default("SUBMITTED")
+  createdAt DateTime @default(now())
+  @@index([internId, createdAt])
+}
+model ProjectAssignment {
+  id          String    @id @default(cuid())
+  internId    String
+  intern      Intern    @relation(fields: [internId], references: [id])
+  title       String
+  description String
+  dueDate     DateTime?
+  status      String    @default("ASSIGNED")
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+  @@index([internId, createdAt])
+}
+model LearningResource {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  url         String
+  track       String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+}
+model Certificate {
+  id        String   @id @default(cuid())
+  internId  String   @unique
+  intern    Intern   @relation(fields: [internId], references: [id])
+  code      String   @unique
+  issuedAt  DateTime @default(now())
 }

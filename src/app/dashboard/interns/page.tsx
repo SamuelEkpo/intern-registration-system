@@ -2,7 +2,7 @@
 import {StatusChip} from "@/components/ui";import {useMe} from "@/components/DashShell";
 const PAGE=10;
 export default function Interns(){const me=useMe();const [interns,setInterns]=useState<any[]>([]);
- const [q,setQ]=useState("");const [status,setStatus]=useState("");const [track,setTrack]=useState("");
+ const [q,setQ]=useState(()=>typeof location!=="undefined"?new URLSearchParams(location.search).get("q")||"":"");const [status,setStatus]=useState("");const [track,setTrack]=useState("");
  const [sort,setSort]=useState("newest");const [page,setPage]=useState(1);
  useEffect(()=>{fetch("/api/interns").then(async r=>{if(r.ok)setInterns(await r.json())})},[]);
  const rows=useMemo(()=>{let r=interns.filter(i=>

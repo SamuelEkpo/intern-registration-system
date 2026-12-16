@@ -5,7 +5,7 @@ export async function GET(_req:Request,{params}:{params:Promise<{id:string}>}){
  const i=await db.intern.findUnique({where:{id},include:{cohort:true,application:true,
   mentorAssignment:{include:{mentor:{select:{name:true,email:true}}}},
   agreements:true,accessGrants:true,evaluations:{include:{submittedBy:{select:{name:true}}}},
-  attendance:{orderBy:{date:"desc"}},checkIns:{orderBy:{createdAt:"desc"}}}});
+  attendance:{orderBy:{date:"desc"}},checkIns:{orderBy:{createdAt:"desc"}},taskSubmissions:{orderBy:{createdAt:"desc"}},projectAssignments:{orderBy:{createdAt:"desc"}},certificate:true}});
  if(!i)return NextResponse.json({error:"Not found"},{status:404});
  const allowed=u.role==="HR_ADMIN"||u.role==="IT"||
   (u.role==="MENTOR"&&i.mentorAssignment?.mentorId===u.id)||
