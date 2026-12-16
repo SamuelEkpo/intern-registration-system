@@ -84,7 +84,7 @@ export default function MentorPortal(){const me=useMe();const [all,setAll]=useSt
      <label className="mp-cohort"><span aria-hidden="true">▦</span>
       <select aria-label="Cohort" value={cohort} onChange={e=>setCohort(e.target.value)}>
        <option value="ALL">All cohorts</option>
-       {cohorts.map((c:any)=><option key={c.id} value={c.id}>Cohort: {c.name}{c.isDemo?" (demo)":""}</option>)}
+       {cohorts.map((c:any)=><option key={c.id} value={c.id}>Cohort: {c.name}</option>)}
       </select></label>
      <a className="mp-bell" href="#reviews" aria-label={`${pending.length} pending reviews`}>♩{pending.length>0&&<em>{pending.length}</em>}</a>
     </div>

@@ -32,7 +32,7 @@ export default function Interns(){const me=useMe();const [interns,setInterns]=us
  <th scope="col">Status</th><th scope="col">Mentor</th><th scope="col">Decisions</th><th scope="col"></th></tr></thead>
  <tbody>{view.map(i=><tr key={i.id}>
  <td><a href={`/dashboard/interns/${i.id}`}><b>{i.name}</b></a><br/><span className="meta">{i.email} · {i.university}</span></td>
- <td>{i.track}<br/><span className="meta">{i.cohort?.name}{i.cohort?.isDemo?" (demo)":""}</span></td>
+ <td>{i.track}<br/><span className="meta">{i.cohort?.name}</span></td>
  <td><StatusChip status={i.status}/></td>
  <td>{i.mentorAssignment?.mentor?.name||<span className="muted">unassigned</span>}</td>
  <td className="meta">Mentor {i.application?.mentorDecision||"—"} · HR {i.application?.hrDecision||"—"}</td>

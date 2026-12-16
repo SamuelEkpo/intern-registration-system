@@ -15,7 +15,7 @@ export default function Apply(){const [cohorts,setCohorts]=useState<any[]>([]);c
  <label>Graduation year<input name="graduationYear" type="number" inputMode="numeric" required/></label>
  </div></fieldset><fieldset><legend>Programme</legend><div className="grid"><label>GitHub / portfolio URL<input name="portfolioUrl" type="url"/></label>
  <label>Track<select name="track">{TRACKS.map(t=><option key={t}>{t}</option>)}</select></label>
- <label>Cohort<select name="cohortId">{cohorts.map(c=><option key={c.id} value={c.id}>{c.name}{c.isDemo?" (demo)":""}</option>)}</select></label>
+ <label>Cohort<select name="cohortId">{cohorts.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
  <label>Duration (months)<select name="durationMonths"><option>3</option><option>6</option></select></label>
  <label>CV / resume (PDF, max 5MB)<input name="cv" type="file" accept=".pdf,application/pdf"/></label></div></fieldset>
  <fieldset><legend>Consent</legend>

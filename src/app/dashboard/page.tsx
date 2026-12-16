@@ -98,7 +98,7 @@ export default function Overview(){const me=useMe();const [interns,setInterns]=u
      {cohorts.length===0?<p className="muted">No cohorts yet.</p>:
       <div className="table-wrap"><table><thead><tr><th>Cohort</th><th>Applicants</th><th>Active</th><th>Done</th></tr></thead>
        <tbody>{cohorts.map(c=>{const rows=interns.filter(i=>i.cohortId===c.id);return<tr key={c.id}>
-        <td>{c.name}{c.isDemo?" (demo)":""}</td><td>{rows.length}</td>
+        <td>{c.name}</td><td>{rows.length}</td>
         <td>{rows.filter(i=>i.status==="ACTIVE").length}</td><td>{rows.filter(i=>i.status==="COMPLETED").length}</td></tr>})}</tbody></table></div>}
     </section>
 
@@ -180,7 +180,7 @@ export default function Overview(){const me=useMe();const [interns,setInterns]=u
    {!focus?<p className="muted">{loaded?"No internship record linked yet. Apply or ask HR to link your record.":"Loading profile…"}</p>:
    <div className="feature-grid">
     <div><small>Name</small><b>{focus.name}</b><span>{focus.email}</span></div>
-    <div><small>Department / team</small><b>{focus.mentorAssignment?.team||"Not assigned yet"}</b><span>{focus.track} track · {focus.cohort?.name}{focus.cohort?.isDemo?" (demo)":""}</span></div>
+    <div><small>Department / team</small><b>{focus.mentorAssignment?.team||"Not assigned yet"}</b><span>{focus.track} track · {focus.cohort?.name}</span></div>
     <div><small>Assigned mentor</small><b>{focus.mentorAssignment?.mentor?.name||"Not assigned yet"}</b><span>{focus.mentorAssignment?.mentor?.email||"HR assigns a mentor before review"}</span></div>
     <div><small>Start date</small><b>{fmt(focus.startDate)}</b><span>{focus.durationMonths} month programme</span></div>
     <div><small>End date</small><b>{fmt(focus.endDate)}</b><span><StatusChip status={focus.status}/></span></div>
@@ -257,7 +257,7 @@ export default function Overview(){const me=useMe();const [interns,setInterns]=u
     <div className="table-wrap"><table><thead><tr><th scope="col">Cohort</th><th scope="col">Applicants</th>
      <th scope="col">Active</th><th scope="col">Completed</th></tr></thead><tbody>
      {cohorts.map(c=>{const rows=interns.filter(i=>i.cohortId===c.id);return(<tr key={c.id}>
-      <td>{c.name}{c.isDemo?" (demo)":""}</td><td>{rows.length}</td>
+      <td>{c.name}</td><td>{rows.length}</td>
       <td>{rows.filter(i=>i.status==="ACTIVE").length}</td>
       <td>{rows.filter(i=>i.status==="COMPLETED").length}</td></tr>)})}</tbody></table></div>}</section>
    <section className="panel white"><h3>Recent activity</h3>

@@ -19,7 +19,7 @@ export default function Profile({params}:{params:Promise<{id:string}>}){
  return(<><p className="meta"><a href="/dashboard/interns">← People directory</a></p>
  <div className="row"><Ring pct={stagePct(i.status)}/><div className="grow">
  <h1>{i.name}</h1><p><StatusChip status={i.status}/><span className="chip">{i.track}</span>
- <span className="chip">{i.cohort?.name}{i.cohort?.isDemo?" demo":""}</span>
+ <span className="chip">{i.cohort?.name}</span>
  {i.conversionFlag&&<span className="chip">conversion pipeline</span>}</p>
  <p className="meta">{i.email} · {i.phone} · {i.university} · {i.course} · grad {i.graduationYear}
  · mentor: {i.mentorAssignment?.mentor?.name||"unassigned"}
