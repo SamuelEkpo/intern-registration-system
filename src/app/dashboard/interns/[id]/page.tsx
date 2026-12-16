@@ -6,7 +6,7 @@ export default function Profile({params}:{params:Promise<{id:string}>}){
  const {id}=use(params);const me=useMe();const [i,setI]=useState<any>(null);
  const [tab,setTab]=useState("Overview");const [users,setUsers]=useState<any[]>([]);
  const [err,setErr]=useState("");const [mentorId,setMentorId]=useState("");
- const [team,setTeam]=useState("Engineering");const [overrideReason,setOverrideReason]=useState("");
+ const [team,setTeam]=useState("Engineering");const [overrideReason,setOverrideReason]=useState("HR reviewed directly; mentor assigned in same step");const [msg,setMsg]=useState("");const [busy,setBusy]=useState(false);
  useEffect(()=>{fetch(`/api/interns/${id}`).then(async r=>{
    if(r.ok)setI(await r.json());else setErr(r.status===403?"You do not have access to this profile.":"Profile not found.")});
   fetch("/api/users").then(r=>r.ok?r.json():[]).then(setUsers)},[id]);
@@ -24,7 +24,7 @@ export default function Profile({params}:{params:Promise<{id:string}>}){
  <p className="meta">{i.email} · {i.phone} · {i.university} · {i.course} · grad {i.graduationYear}
  · mentor: {i.mentorAssignment?.mentor?.name||"unassigned"}
  {i.endDate&&<> · ends {new Date(i.endDate).toDateString()}</>}</p></div></div>
- <Lifecycle i={i}/><p className="next-action">{nextAction(i)}</p>
+ <Lifecycle i={i}/><p className="next-action">{nextAction(i)}</p>{msg&&<p className="card" role="status">{msg}</p>}
  <div className="tabs" role="tablist" aria-label="Profile sections">
  {TABS.map(t=><button key={t} role="tab" aria-selected={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</div>
 
@@ -52,17 +52,16 @@ export default function Profile({params}:{params:Promise<{id:string}>}){
    ?"The assigned mentor has not approved yet. HR approval normally follows mentor review — if the mentor cannot review yet (e.g. activation pending), approve with an override and a recorded reason."
    :"No mentor assigned yet. Assign one above and wait for their review, or approve now with an override — the selected mentor is assigned in the same step."}</p>
  <p><label>Override reason <input aria-label="Override reason" value={overrideReason}
-   placeholder="e.g. Mentor activation pending; HR reviewed directly"
+   placeholder="Reason recorded in audit log"
    onChange={e=>setOverrideReason(e.target.value)} style={{minWidth:"min(320px,100%)"}}/></label></p></>}
  <p>
-  <button onClick={()=>mentorApproved
-    ?act(i.id,{action:"hrDecide",decision:"APPROVED"},"Approved. Activation link sent to the intern.")
-    :overrideReason.trim()
-      ?act(i.id,{action:"hrDecide",decision:"APPROVED",override:true,overrideReason:overrideReason.trim(),
+  <button disabled={busy||(!mentorApproved&&!selectedMentor)} onClick={async()=>{setBusy(true);setMsg("Approving and assigning mentor…");
+    const ok=await act(i.id,mentorApproved?{action:"hrDecide",decision:"APPROVED",mentorId:selectedMentor||undefined,team:team||"Engineering"}
+      :{action:"hrDecide",decision:"APPROVED",override:true,overrideReason:overrideReason.trim()||"HR reviewed directly; mentor assigned in same step",
          mentorId:selectedMentor||undefined,team:team||"Engineering"},
-         "Approved with HR override. Mentor assigned and activation link sent to the intern.")
-      :alert("Mentor review is still pending. Enter an override reason to approve as HR, or wait for the mentor to review.")}>
-   {mentorApproved?"HR approve":"HR approve (override mentor review)"}</button>
+      "Approved. Mentor assigned and activation link sent to the intern.");
+    if(!ok){setBusy(false);setMsg("Approval failed — see the error above and try again. If no mentor is selected, pick one in step 1 first.");}}}>
+   {busy?"Working…":mentorApproved?"HR approve + assign mentor":"Approve + assign mentor (HR override)"}</button>
   <button className="danger" onClick={()=>act(i.id,{action:"hrDecide",decision:"REJECTED"})}>HR reject</button></p></>}
  <p>
   {i.status==="ONBOARDED"&&<button className="ghost" onClick={()=>act(i.id,{action:"activate"})}>Activate internship</button>}

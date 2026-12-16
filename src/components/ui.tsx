@@ -9,8 +9,8 @@ export function StatusChip({status}:{status:string}){
 export async function act(id:string,body:any,success?:string){
  const r=await fetch(`/api/interns/${id}/action`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
  const d=await r.json().catch(()=>({}));
- if(!r.ok){alert(d.error||"Action failed");return;}
- if(success)alert(success);location.reload();}
+ if(!r.ok){alert(d.error||"Action failed");return false;}
+ if(success)alert(success);location.reload();return true;}
 export const LIFECYCLE=["Application submitted","Mentor review","HR approval","Account activation","Agreement signing","Onboarding","Active internship","Final evaluation","Completion & offboarding"];
 export function lifecycleIndex(i:any):number{
  if(i.status==="COMPLETED")return 8;
