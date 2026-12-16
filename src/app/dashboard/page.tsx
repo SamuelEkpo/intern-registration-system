@@ -32,6 +32,84 @@ export default function Overview(){const me=useMe();const [interns,setInterns]=u
   {icon:"◎",title:"Total applicants",value:interns.length,sub:`${by("APPLIED")} pending review`,p:interns.length?100:0},
   {icon:"⬢",title:"Active interns",value:by("ACTIVE"),sub:`${by("APPROVED")+by("ONBOARDED")} approved / onboarding`,p:pct},
   {icon:"★",title:"Avg evaluation",value:avg,sub:evals.length?`${evals.length} evaluation${evals.length===1?"":"s"} recorded`:"No evaluations yet",p:evals.length?Math.min(100,Number(avg)*10):0}];
+
+ if(me?.role==="HR_ADMIN"){
+  const pending=interns.filter(i=>i.status==="APPLIED");
+  const unassigned=interns.filter(i=>!i.mentorAssignment&&!["REJECTED","TERMINATED","COMPLETED"].includes(i.status));
+  const reviewSubs=submissions.filter((t:any)=>t.status==="SUBMITTED"||t.status==="PENDING");
+  const kpis=[["Total applicants",interns.length,`${pending.length} awaiting decision`,"◎","peach"],
+   ["Active interns",by("ACTIVE"),`${by("ONBOARDED")} onboarding`,"⬢","green"],
+   ["Pending reviews",pending.length+reviewSubs.length,"applications + submissions","▤","yellow"],
+   ["Completed",by("COMPLETED"),"certificates on completion","★","blue"],
+   ["Avg performance",avg,evals.length?`${evals.length} evaluations`:"no evaluations yet","◉","lilac"]];
+  const tasks=[...pending.slice(0,4).map(i=>({t:`Review application — ${i.name}`,s:`${i.track} · applied ${fmt(i.createdAt)}`,tag:"Applicant",href:`/dashboard/interns/${i.id}`})),
+   ...unassigned.slice(0,3).map(i=>({t:`Assign mentor — ${i.name}`,s:"No mentor assigned yet",tag:"Mentor",href:`/dashboard/interns/${i.id}`})),
+   ...projects.filter((x:any)=>x.status!=="COMPLETED").slice(0,3).map((x:any)=>({t:x.title,s:`${x.internName} · due ${fmt(x.dueDate)}`,tag:"Project",href:`/dashboard/interns/${x.internId}`}))];
+  return(<div className="hrdash">
+   <div className="hr-head"><div><p className="hr-eyebrow">Admin · HR workspace</p>
+    <h1>Hello, {first} 👋</h1><p className="muted">What needs your decision today? Live programme records only.</p></div>
+    <div className="hr-actions"><a className="hr-chip dark" href="/dashboard/reviews">Application review</a>
+     <a className="hr-chip" href="/dashboard/interns">Applicants & interns</a>
+     <a className="hr-chip" href="/dashboard/cohorts">Cohorts</a>
+     <button className="hr-chip gold" onClick={async()=>{const r=await fetch("/api/reminders",{method:"POST"});alert(JSON.stringify(await r.json()))}}>Send reminders</button></div></div>
+
+   <div className="hr-kpis">{kpis.map(([t,v,sub,icon,tone]:any)=><article key={t} className={`hr-kpi ${tone}`}>
+     <span aria-hidden="true">{icon}</span><small>{t}</small><b>{loaded?v:"…"}</b><p>{sub}</p></article>)}</div>
+
+   <div className="hr-grid">
+    <section className="hr-card hr-dark" aria-label="Internship pipeline">
+     <div className="panel-head"><div><h3>Internship pipeline</h3><p>Applicants by lifecycle stage</p></div>
+      <span className="hr-live">● Live</span></div>
+     {interns.length===0?<p>{loaded?"No records yet.":"Loading…"}</p>:
+      <div className="hr-bars">{STAGES.map(st=><div key={st} className="hr-bar">
+       <span>{st}</span><i><b style={{width:Math.max(3,100*by(st)/max)+"%"}}/></i><strong>{by(st)}</strong></div>)}</div>}
+     <div className="hr-pipe-foot"><span><b>{pct}%</b> active / completed</span>
+      <span><b>{unassigned.length}</b> without mentor</span><span><b>{cohorts.length}</b> cohorts</span></div>
+    </section>
+
+    <section className="hr-card" aria-label="Calendar">
+     <div className="panel-head"><h3>{now.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</h3>
+      <a className="panel-pill" href="/dashboard/cohorts">Cohorts</a></div>
+     <div className="cal-grid">{["M","T","W","T","F","S","S"].map((d,i)=><b key={i}>{d}</b>)}
+      {calCells.map((d,i)=><span key={i} className={d===now.getDate()?"today":""}>{d||""}</span>)}</div>
+     <p className="meta">{pending.length?`${pending.length} application${pending.length===1?"":"s"} waiting for HR decision.`:"No applications waiting."}</p>
+    </section>
+
+    <section className="hr-card hr-wide" aria-label="Applicant management">
+     <div className="panel-head"><div><h3>Applicant management</h3><p className="meta">Latest records — open a profile to assign mentor, approve or reject.</p></div>
+      <a className="panel-pill" href="/dashboard/interns">All people</a></div>
+     {interns.length===0?<p className="muted">No applicants yet.</p>:
+      <div className="table-wrap"><table><thead><tr><th>Name</th><th>Track</th><th>Cohort</th><th>Status</th><th>Mentor</th><th>Applied</th></tr></thead>
+       <tbody>{interns.slice(0,8).map(i=><tr key={i.id}><td><a href={`/dashboard/interns/${i.id}`}><b>{i.name}</b></a>
+        <span className="meta block">{i.email}</span></td><td>{i.track}</td><td>{i.cohort?.name||"—"}</td>
+        <td><StatusChip status={i.status}/></td><td>{i.mentorAssignment?.mentor?.name||<span className="err">unassigned</span>}</td>
+        <td>{fmt(i.createdAt)}</td></tr>)}</tbody></table></div>}
+    </section>
+
+    <section className="hr-card hr-tasks" aria-label="Tasks board">
+     <div className="panel-head"><h3>Tasks board</h3><span className="hr-tag">{tasks.length} open</span></div>
+     {tasks.length===0?<p className="muted">Nothing waiting — board clear.</p>:
+      <ul className="hr-tasklist">{tasks.map((t,i)=><li key={i}><a href={t.href}><b>{t.t}</b>
+       <span>{t.s}</span></a><em>{t.tag}</em></li>)}</ul>}
+    </section>
+
+    <section className="hr-card" aria-label="Cohort performance">
+     <h3>Cohort performance</h3>
+     {cohorts.length===0?<p className="muted">No cohorts yet.</p>:
+      <div className="table-wrap"><table><thead><tr><th>Cohort</th><th>Applicants</th><th>Active</th><th>Done</th></tr></thead>
+       <tbody>{cohorts.map(c=>{const rows=interns.filter(i=>i.cohortId===c.id);return<tr key={c.id}>
+        <td>{c.name}{c.isDemo?" (demo)":""}</td><td>{rows.length}</td>
+        <td>{rows.filter(i=>i.status==="ACTIVE").length}</td><td>{rows.filter(i=>i.status==="COMPLETED").length}</td></tr>})}</tbody></table></div>}
+    </section>
+
+    <section className="hr-card hr-activity" aria-label="Recent activity">
+     <div className="panel-head"><h3>Recent activity</h3><a className="panel-pill" href="/dashboard/audit">Audit log</a></div>
+     {activity.length===0?<p className="muted">No audit activity yet.</p>:
+      <ul className="hr-timeline">{activity.map(a=><li key={a.id}><i aria-hidden="true">✓</i>
+       <div><b>{a.action}</b><span>{a.actor?a.actor.name:"system"} · {new Date(a.createdAt).toLocaleString()}</span></div></li>)}</ul>}
+    </section>
+   </div>
+  </div>);}
  return(<div className="pastel">
   <h1>Dashboard</h1>
   <section className="welcome" aria-label="Welcome">
