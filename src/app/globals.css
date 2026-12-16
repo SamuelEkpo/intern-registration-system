@@ -458,3 +458,53 @@ img,svg{max-width:100%}
  .hr-kpi{padding:15px}.hr-kpi b{font-size:28px}
  .hr-grid{grid-template-columns:1fr;gap:12px}.hr-card{padding:17px 14px}
  .hr-bar{grid-template-columns:82px 1fr 26px}}
+
+/* Brand unification + UX motion (senior review, 2026-12-16)
+   One identity across intern / mentor / HR: deep navy-violet + violet→blue,
+   gold used only as HR decision accent, pastel surfaces retained per role. */
+:root{--brand:#17113a;--brand2:#7c3aed;--brand3:#2563eb;--brand-grad:linear-gradient(120deg,#7c3aed,#2563eb);
+ --ease:cubic-bezier(.22,.9,.28,1);--lift:0 14px 34px rgba(23,17,58,.16)}
+html{scroll-behavior:smooth}
+body{background:linear-gradient(180deg,#f4f1ff,#fbfaf7 420px)}
+::selection{background:#7c3aed;color:#fff}
+button,.btn,.hr-chip,.panel-pill,.join-btn,.mp-signout{transition:transform .22s var(--ease),box-shadow .22s var(--ease),background .22s,filter .22s}
+button:hover,.btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(124,58,237,.28);filter:brightness(1.04)}
+button:active,.btn:active,.hr-chip:active{transform:translateY(0) scale(.98)}
+button,.btn{background:var(--brand-grad)}
+button.ghost,.btn.ghost{background:#fff;color:var(--brand);border:1.5px solid #ddd6fe;box-shadow:none}
+button.danger{background:#fff1f0;box-shadow:none}
+a{transition:color .2s}
+.panel,.hr-card,.hr-kpi,.mp-card,.mp-kpi,.hero-card,.feature-grid div,.review-card,.card{
+ transition:transform .28s var(--ease),box-shadow .28s var(--ease)}
+.panel:hover,.hr-card:hover,.hr-kpi:hover,.mp-kpi:hover,.hero-card:hover{transform:translateY(-3px);box-shadow:var(--lift)}
+@keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.pastel>*,.hrdash>*,.mp-main>*{animation:riseIn .55s var(--ease) both}
+.pastel>*:nth-child(2),.hrdash>*:nth-child(2),.mp-main>*:nth-child(2){animation-delay:.06s}
+.pastel>*:nth-child(3),.hrdash>*:nth-child(3),.mp-main>*:nth-child(3){animation-delay:.12s}
+.pastel>*:nth-child(4),.hrdash>*:nth-child(4),.mp-main>*:nth-child(4){animation-delay:.18s}
+@keyframes barGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.mini-bar i,.rank-bar i,.progress-line i,.hr-bar i b{transform-origin:left;animation:barGrow .9s var(--ease) both}
+@keyframes colGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.column-track i{transform-origin:bottom;animation:colGrow .8s var(--ease) both}
+input,select,textarea{transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand2);box-shadow:0 0 0 4px rgba(124,58,237,.16)}
+tbody tr{transition:background .18s}
+.chip-active{background:var(--brand-grad);border-color:transparent}
+/* correlate role surfaces to brand */
+.rail-logo{background:var(--brand-grad);color:#fff;box-shadow:0 12px 26px rgba(124,58,237,.35)}
+.rail nav a:hover,.rail nav a.active{background:#ede9fe;color:var(--brand2)}
+.avatar{background:var(--brand-grad)}
+.welcome{background:linear-gradient(140deg,#17113a,#241457 60%,#1e2a6e)}
+.join-btn span{background:var(--brand2)}
+.progress-line i,.column-track i{background:linear-gradient(180deg,#8b5cf6,#2563eb)}
+.cal-grid span.today{background:var(--brand2)}
+.hrdash{background:linear-gradient(180deg,#f4f1ff,#f7f2e9 340px)}
+.hr-chip.dark{background:var(--brand);color:#fff;border-color:var(--brand)}
+.hr-bar i b{background:linear-gradient(90deg,#8b5cf6,#38bdf8)}
+.hr-timeline i{background:var(--brand2);color:#fff}
+.hr-tasklist em{background:#ede9fe;color:var(--brand2)}
+.mp-kpi b,.mentor-ring b{color:var(--brand2)}
+.top{background:var(--brand)}
+.brand span{color:#a78bfa}
+.mobile-nav a.active,.mp-side nav a.active{color:#fff}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
