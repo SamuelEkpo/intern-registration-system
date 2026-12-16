@@ -1,5 +1,5 @@
 "use client";import {useEffect,useState} from "react";
-import {STAGES,StatusChip,stagePct,nextAction,act} from "@/components/ui";import {useMe} from "@/components/DashShell";
+import {STAGES,StatusChip,stagePct,nextAction,act} from "@/components/ui";import {useMe} from "@/components/DashShell";import {attendanceSummary} from "@/lib/mentor";
 const fmt=(d:any)=>d?new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"Not set yet";
 export default function Overview(){const me=useMe();const [interns,setInterns]=useState<any[]>([]);
  const [cohorts,setCohorts]=useState<any[]>([]);const [activity,setActivity]=useState<any[]>([]);
@@ -148,7 +148,7 @@ export default function Overview(){const me=useMe();const [interns,setInterns]=u
    </section>
 
    <section className="panel green-soft"><h3>Attendance & check-in</h3>
-    <p><b>{attendance.filter((a:any)=>a.type==="check-in").length}</b> check-ins · <b>{attendance.filter((a:any)=>a.type==="leave").length}</b> leave requests recorded.</p>
+    {(()=>{const a=attendanceSummary(attendance);return <p><b>{a.present}</b> present / check-ins · <b>{a.absent}</b> absent · <b>{a.late}</b> late · <b>{a.leave}</b> leave recorded.</p>})()}
     {attendance.length===0?<p className="muted">No attendance entries yet.</p>:
      <ul className="plain-list">{attendance.slice(0,5).map((a:any)=><li key={a.id}>{fmt(a.date)} — {a.type} ({a.status})</li>)}</ul>}
     {mine&&<p><button onClick={()=>act(mine.id,{action:"attendance",type:"check-in"})}>Daily check-in</button>

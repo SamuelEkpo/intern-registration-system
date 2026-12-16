@@ -12,7 +12,7 @@ Executive dashboard, people directory (search/filter/sort), application review
 Intern: personal profile, department/team + assigned mentor, start/end dates,
 weekly task submissions, learning resources, project assignments,
 attendance/check-in, performance feedback, certificate on completion, progress tracker.
-Mentor (purple teammate style): assigned interns, assign weekly tasks/projects,
+Mentor (InternReg mentorship portal — navy sidebar, cohort selector, KPI/pipeline/activity/upcoming/assigned cards): assigned interns, assign weekly tasks/projects,
 review submissions with score + feedback, record attendance, midpoint/final
 (end-of-internship) evaluations, retention recommendation.
 

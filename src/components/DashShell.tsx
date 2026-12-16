@@ -16,6 +16,8 @@ export default function DashShell({children}:{children:React.ReactNode}){
   document.documentElement.dataset.theme=t?"dark":"light";}
  async function signOut(){await fetch("/api/auth/logout",{method:"POST"});location.href="/login";}
  const links=me?NAV[me.role]||[]:[];
+ // Mentor portal carries its own InternReg sidebar (Samuel reference).
+ if(path==="/dashboard/mentor"&&me&&["MENTOR","HR_ADMIN"].includes(me.role))return <>{children}</>;
  const initials=(me?.name||"?").split(" ").map((x:string)=>x[0]).slice(0,2).join("").toUpperCase();
  return(<div className="dash pastel-dash">
   <aside className="rail" aria-label="Workspace">
