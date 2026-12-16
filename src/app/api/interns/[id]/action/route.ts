@@ -1,9 +1,11 @@
 import { db } from "@/lib/db"; import { currentUser, hashPassword } from "@/lib/auth";
 import { audit, auditMetaFromRequest } from "@/lib/audit";
 import { createNotification, deliverNotification } from "@/lib/notify";
-import { assertTransition, agreementBody, completionLetter, canMentorReview, canHrApprove } from "@/lib/workflow";
+import { assertTransition, agreementBody, completionLetter, canMentorReview, canHrApprove,
+  hrApprovalBlocker, canAssignMentor, mentorChangeResetsDecision } from "@/lib/workflow";
 import { enumValue, requiredString, optionalString, httpUrl, intInRange, ValidationError } from "@/lib/validate";
 import { issueActivation as issueActivationLink, appUrl } from "@/lib/activation";
+import { canSubmitTask, canRecordAttendance, canAssignWork, canEvaluate, canRecommendRetention, canIssueCertificate, CERTIFICATE_AUDIT_ACTION } from "@/lib/mentor";
 import { randomBytes } from "crypto"; import { NextResponse } from "next/server";
 const SYSTEMS = ["EMAIL", "GITHUB", "SLACK", "VPN", "EQUIPMENT", "WIKI"] as const;
 const AGREEMENTS = ["INTERNSHIP_AGREEMENT", "NDA", "IP_ASSIGNMENT"] as const;
@@ -23,9 +25,13 @@ async function issueActivation(tx: any, userId: string, intern: any): Promise<st
   return act.notificationId;
 }
 
-async function txCertificate(internId: string) {
+async function txCertificate(actorId: string, internId: string, meta: any) {
   const code = "IRS-CERT-" + randomBytes(6).toString("hex").toUpperCase();
-  return db.certificate.upsert({ where: { internId }, create: { internId, code }, update: {} });
+  return db.$transaction(async (tx) => {
+    const cert = await tx.certificate.upsert({ where: { internId }, create: { internId, code }, update: {} });
+    await audit(actorId, CERTIFICATE_AUDIT_ACTION, "Intern", internId, cert.code, meta, tx);
+    return cert;
+  });
 }
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -59,12 +65,43 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         if (!isHR) throw new Error("UNAUTHORIZED");
         const decision = enumValue(b.decision, "Decision", DECISIONS);
         if (!intern.application) throw new ValidationError("No application on file");
-        if (decision === "APPROVED" && !canHrApprove(intern.application))
-          throw new ValidationError("Mentor approval is required before HR approval");
+        if (intern.status !== "APPLIED")
+          throw new ValidationError(`This application has already been decided (status ${intern.status}).`);
+        // Intended order: assign mentor -> mentor reviews -> HR approves.
+        // HR (Samuel, super-admin) may override a missing/pending mentor
+        // review — e.g. the mentor's staff account is still activation-
+        // pending and cannot sign in — but only explicitly, with a reason
+        // recorded in the audit log, and a mentor assigned in the same step
+        // if none is assigned yet. The mentor decision itself is never faked.
+        const needsOverride = decision === "APPROVED" && !canHrApprove(intern.application);
+        let overrideReason: string | null = null;
+        let assignMentorId: string | null = null;
+        let assignTeam = "Engineering";
+        if (decision === "APPROVED" && b.mentorId) {
+          assignMentorId = requiredString(b.mentorId, "Mentor", 64);
+          const mentor = await db.user.findUnique({ where: { id: assignMentorId } });
+          if (!mentor || mentor.role !== "MENTOR")
+            throw new ValidationError("Selected user is not a mentor");
+          assignTeam = optionalString(b.team, "Team", 120) || "Engineering";
+        }
+        if (needsOverride) {
+          if (b.override !== true)
+            throw new ValidationError(hrApprovalBlocker(intern) || "Mentor approval is required before HR approval");
+          overrideReason = requiredString(b.overrideReason, "Override reason", 1000);
+          if (!intern.mentorAssignment && !assignMentorId)
+            throw new ValidationError("Select a mentor to assign in the same step as the HR override approval.");
+        }
         assertTransition(intern.status, decision === "APPROVED" ? "APPROVED" : "REJECTED");
         notificationIds.push(...await db.$transaction(async (tx) => {
+          if (assignMentorId) {
+            await tx.mentorAssignment.upsert({ where: { internId: id },
+              create: { internId: id, mentorId: assignMentorId, team: assignTeam },
+              update: { mentorId: assignMentorId, team: assignTeam } });
+            await audit(u.id, "ASSIGN_MENTOR", "Intern", id, assignTeam, meta, tx);
+          }
           await tx.application.update({ where: { internId: id },
-            data: { hrDecision: decision, hrDecidedBy: u.id, hrDecidedAt: new Date() } });
+            data: { hrDecision: decision, hrDecidedBy: u.id, hrDecidedAt: new Date(),
+              ...(overrideReason ? { notes: `HR override of mentor review: ${overrideReason}` } : {}) } });
           let nid: string | null = null;
           if (decision === "APPROVED") {
             const start = new Date(); const end = new Date(start);
@@ -90,7 +127,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             nid = await stageNote(tx, intern, "Internship application update",
               `Hi ${intern.name}, thank you for applying. We are not taking your application forward this time, but you are welcome to apply for a future cohort.`);
           }
-          await audit(u.id, "HR_DECIDE", "Intern", id, decision, meta, tx);
+          await audit(u.id, "HR_DECIDE", "Intern", id,
+            overrideReason ? `${decision} (HR override: ${overrideReason})` : decision, meta, tx);
           return nid ? [nid] : [];
         }));
         break; }
@@ -137,15 +175,28 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         break; }
       case "assignMentor": {
         if (!isHR) throw new Error("UNAUTHORIZED");
+        if (!canAssignMentor(intern.status))
+          throw new ValidationError(`A mentor cannot be assigned to a ${intern.status} record.`);
         const mentorId = requiredString(b.mentorId, "Mentor", 64);
         const mentor = await db.user.findUnique({ where: { id: mentorId } });
         if (!mentor || mentor.role !== "MENTOR") throw new ValidationError("Selected user is not a mentor");
         const team = optionalString(b.team, "Team", 120) || "Engineering";
-        await db.$transaction(async (tx) => {
+        notificationIds.push(await db.$transaction(async (tx) => {
           await tx.mentorAssignment.upsert({ where: { internId: id },
             create: { internId: id, mentorId, team }, update: { mentorId, team } });
+          // A new mentor during review starts with a fresh decision — the
+          // previous mentor's approval/rejection must not carry over.
+          if (mentorChangeResetsDecision(intern.status, intern.mentorAssignment?.mentorId, mentorId))
+            await tx.application.update({ where: { internId: id },
+              data: { mentorDecision: "PENDING", mentorDecidedBy: null, mentorDecidedAt: null } });
           await audit(u.id, "ASSIGN_MENTOR", "Intern", id, team, meta, tx);
-        });
+          const n = await createNotification(mentor.email, "Intern assigned to you for review",
+            `Hi ${mentor.name}, ${intern.name} (${intern.track} track) has been assigned to you as mentor (team: ${team}). ` +
+            (intern.status === "APPLIED"
+              ? "Please sign in to the Intern Registration System and review their application; HR approval follows your review."
+              : "Please sign in to the Intern Registration System to see their profile."), tx);
+          return n.id;
+        }));
         break; }
       case "activate": {
         if (!isHR) throw new Error("UNAUTHORIZED");
@@ -160,6 +211,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         break; }
       case "evaluate": {
         if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        if (!canEvaluate(intern.status)) throw new ValidationError("Evaluations need an onboarded, active or completed intern");
         const type = enumValue(b.type, "Evaluation type", ["MIDPOINT", "FINAL"] as const);
         const score = intInRange(b.score, "Score", 1, 10);
         const notes = requiredString(b.notes, "Notes", 5000);
@@ -171,6 +223,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         break; }
       case "checkin": {
         if (!isSelf) throw new Error("UNAUTHORIZED");
+        if (!canSubmitTask(intern.status)) throw new ValidationError("Check-ins open once your internship is onboarded");
         const notes = requiredString(b.notes, "Notes", 5000);
         const projectUrl = httpUrl(b.projectUrl, "Project URL");
         await db.weeklyCheckIn.create({ data: { internId: id, weekOf: new Date(), notes, projectUrl } });
@@ -178,6 +231,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         break; }
       case "attendance": {
         if (!isSelf) throw new Error("UNAUTHORIZED");
+        if (!canRecordAttendance(intern.status)) throw new ValidationError("Attendance opens once your internship is onboarded");
         const type = enumValue(b.type, "Attendance type", ["check-in", "leave"] as const);
         await db.attendanceEntry.create({ data: { internId: id, date: new Date(), type } });
         await audit(u.id, "ATTENDANCE", "Intern", id, type, meta);
@@ -207,6 +261,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         break; }
       case "submitTask": {
         if (!isSelf) throw new Error("UNAUTHORIZED");
+        if (!canSubmitTask(intern.status)) throw new ValidationError("Task submissions open once your internship is onboarded");
         await db.taskSubmission.create({ data: { internId: id,
           title: requiredString(b.title, "Task title", 200),
           notes: requiredString(b.notes, "Submission notes", 5000),
@@ -215,6 +270,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         break; }
       case "assignProject": {
         if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        if (!canAssignWork(intern.status)) throw new ValidationError("Work can only be assigned to approved, onboarded or active interns");
         const due = b.dueDate ? new Date(b.dueDate) : null;
         if (due && isNaN(+due)) throw new ValidationError("Invalid due date");
         await db.projectAssignment.create({ data: { internId: id,
@@ -225,11 +281,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         break; }
       case "issueCertificate": {
         if (!isHR) throw new Error("UNAUTHORIZED");
-        if (intern.status !== "COMPLETED") throw new ValidationError("Certificates are issued on completion");
-        await txCertificate(id);
+        if (!canIssueCertificate(intern.status)) throw new ValidationError("Certificates are issued on completion");
+        await txCertificate(u.id, id, meta);
         break; }
       case "assignWeeklyTask": {
         if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        if (!canAssignWork(intern.status)) throw new ValidationError("Work can only be assigned to approved, onboarded or active interns");
         const due = b.dueDate ? new Date(b.dueDate) : null;
         if (due && isNaN(+due)) throw new ValidationError("Invalid due date");
         await db.weeklyTask.create({ data: { internId: id,
@@ -252,6 +309,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         break; }
       case "recordAttendance": {
         if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        if (!canRecordAttendance(intern.status)) throw new ValidationError("Attendance needs an onboarded or active intern");
         const type = enumValue(b.type, "Attendance type", ["present", "absent", "late", "leave"] as const);
         const date = b.date ? new Date(b.date) : new Date();
         if (isNaN(+date)) throw new ValidationError("Invalid date");
@@ -260,6 +318,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         break; }
       case "recommendRetention": {
         if (!(isHR || isMentor)) throw new Error("UNAUTHORIZED");
+        if (!canRecommendRetention(intern.status)) throw new ValidationError("Retention recommendations need an active or completed intern");
         const recommendation = enumValue(b.recommendation, "Recommendation", ["RETAIN", "CONSIDER", "NOT_RECOMMENDED"] as const);
         const note = requiredString(b.note, "Retention note", 2000);
         await db.intern.update({ where: { id }, data: {

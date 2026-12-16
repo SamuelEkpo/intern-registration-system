@@ -6,9 +6,11 @@ export function Ring({pct}:{pct:number}){
  return <div className="ring" style={{"--p":pct} as any} role="img" aria-label={`Progress ${pct} percent`}><b>{pct}%</b></div>;}
 export function StatusChip({status}:{status:string}){
  return <span className={`chip chip-${status.toLowerCase()}`}>{status.replaceAll("_"," ")}</span>;}
-export async function act(id:string,body:any){
+export async function act(id:string,body:any,success?:string){
  const r=await fetch(`/api/interns/${id}/action`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
- const d=await r.json().catch(()=>({}));if(!r.ok)alert(d.error||"Action failed");location.reload();}
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok){alert(d.error||"Action failed");return;}
+ if(success)alert(success);location.reload();}
 export const LIFECYCLE=["Application submitted","Mentor review","HR approval","Account activation","Agreement signing","Onboarding","Active internship","Final evaluation","Completion & offboarding"];
 export function lifecycleIndex(i:any):number{
  if(i.status==="COMPLETED")return 8;

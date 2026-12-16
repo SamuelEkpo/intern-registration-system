@@ -16,3 +16,34 @@ export function canMentorReview(user:{id:string;role:string}, intern:{mentorAssi
 export function canHrApprove(application:{mentorDecision:string}|null|undefined):boolean{
   return application?.mentorDecision==="APPROVED";
 }
+
+// Why HR approval is blocked, in words HR can act on. The intended order is
+// assign mentor -> mentor reviews -> HR approves; the old UI showed the
+// HR-approve button first with no explanation, so approving before assigning
+// (or while the mentor's staff account is still activation-pending and they
+// cannot sign in to review) just failed. HR may still override explicitly
+// with a recorded reason — see the hrDecide action.
+export function hrApprovalBlocker(intern:{
+  status:Status;
+  application:{mentorDecision:string}|null|undefined;
+  mentorAssignment?:{mentorId:string}|null;
+}):string|null{
+  if(intern.status!=="APPLIED")
+    return `This application has already been decided (status ${intern.status}); HR approval only applies to APPLIED interns.`;
+  if(canHrApprove(intern.application))return null;
+  if(intern.application?.mentorDecision==="REJECTED")
+    return "The assigned mentor rejected this application. Assign a different mentor for a fresh review, or use the HR override with a recorded reason.";
+  if(!intern.mentorAssignment)
+    return "Assign a mentor first (Mentor assignment section below), then the mentor reviews and HR approves — or approve now with the HR override and assign the mentor in the same step.";
+  return "The assigned mentor has not approved this application yet (they must activate their staff account and review it). Wait for their review, or use the HR override with a recorded reason.";
+}
+
+export function canAssignMentor(status:Status):boolean{
+  return ["APPLIED","APPROVED","ONBOARDED","ACTIVE"].includes(status);
+}
+
+// Reassigning during review must not inherit the previous mentor's decision.
+export function mentorChangeResetsDecision(
+  status:Status,currentMentorId:string|null|undefined,newMentorId:string):boolean{
+  return status==="APPLIED"&&!!currentMentorId&&currentMentorId!==newMentorId;
+}

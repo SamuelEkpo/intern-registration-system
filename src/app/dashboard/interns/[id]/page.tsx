@@ -5,7 +5,8 @@ const TABS=["Overview","Application","Documents","Agreements","Attendance","Perf
 export default function Profile({params}:{params:Promise<{id:string}>}){
  const {id}=use(params);const me=useMe();const [i,setI]=useState<any>(null);
  const [tab,setTab]=useState("Overview");const [users,setUsers]=useState<any[]>([]);
- const [err,setErr]=useState("");
+ const [err,setErr]=useState("");const [mentorId,setMentorId]=useState("");
+ const [team,setTeam]=useState("Engineering");const [overrideReason,setOverrideReason]=useState("");
  useEffect(()=>{fetch(`/api/interns/${id}`).then(async r=>{
    if(r.ok)setI(await r.json());else setErr(r.status===403?"You do not have access to this profile.":"Profile not found.")});
   fetch("/api/users").then(r=>r.ok?r.json():[]).then(setUsers)},[id]);
@@ -13,6 +14,8 @@ export default function Profile({params}:{params:Promise<{id:string}>}){
  if(!i)return(<><h1>Intern profile</h1><p className="muted">Loading…</p></>);
  const role=me?.role||"";const mentors=users.filter(u=>u.role==="MENTOR");
  const own=role==="INTERN";
+ const selectedMentor=mentorId||i.mentorAssignment?.mentorId||mentors[0]?.id||"";
+ const mentorApproved=i.application?.mentorDecision==="APPROVED";
  return(<><p className="meta"><a href="/dashboard/interns">← People directory</a></p>
  <div className="row"><Ring pct={stagePct(i.status)}/><div className="grow">
  <h1>{i.name}</h1><p><StatusChip status={i.status}/><span className="chip">{i.track}</span>
@@ -29,19 +32,45 @@ export default function Profile({params}:{params:Promise<{id:string}>}){
  <p>Duration: {i.durationMonths} months{i.startDate&&<> · {new Date(i.startDate).toDateString()} → {i.endDate?new Date(i.endDate).toDateString():""}</>}</p>
  <p>Mentor decision: <b>{i.application?.mentorDecision||"—"}</b> · HR decision: <b>{i.application?.hrDecision||"—"}</b></p>
  {role==="MENTOR"&&i.status==="APPLIED"&&<p>
-  <button onClick={()=>act(i.id,{action:"mentorReview",decision:"APPROVED"})}>Mentor approve</button>
+  <button onClick={()=>act(i.id,{action:"mentorReview",decision:"APPROVED"},"Mentor approval recorded. HR can now approve.")}>Mentor approve</button>
   <button className="danger" onClick={()=>act(i.id,{action:"mentorReview",decision:"REJECTED"})}>Mentor reject</button></p>}
- {role==="HR_ADMIN"&&<p>
-  <button onClick={()=>act(i.id,{action:"hrDecide",decision:"APPROVED"})}>HR approve</button>
-  <button className="danger" onClick={()=>act(i.id,{action:"hrDecide",decision:"REJECTED"})}>HR reject</button>
-  <button className="ghost" onClick={()=>act(i.id,{action:"activate"})}>Activate internship</button>
-  <button className="ghost" onClick={()=>act(i.id,{action:"resendActivation"})}>Resend activation link</button>
-  <button className="ghost" onClick={()=>act(i.id,{action:"complete"})}>Complete + offboard</button>
-  <button className="danger" onClick={()=>act(i.id,{action:"terminate"})}>Terminate</button></p>}
+ {role==="HR_ADMIN"&&<><h3>1 · Mentor assignment</h3>
+ {mentors.length===0?<p className="muted">No mentor accounts yet — create one under Users & roles, then assign them here.</p>:<>
+ <p className="muted">Order: assign a mentor first, the mentor reviews, then HR approves.
+ {i.mentorAssignment?<> Currently assigned: <b>{i.mentorAssignment.mentor?.name}</b> ({i.mentorAssignment.team}).</>:" No mentor assigned yet."}</p>
+ <p><label>Mentor <select aria-label="Mentor" value={selectedMentor}
+   onChange={e=>setMentorId(e.target.value)}>
+  {mentors.map(m=><option key={m.id} value={m.id}>{m.name}{m.activationPending?" (activation pending — cannot sign in yet)":""}</option>)}
+ </select></label>{" "}
+ <label>Team <input aria-label="Team" value={team} onChange={e=>setTeam(e.target.value)}/></label>{" "}
+ <button className="ghost" disabled={!selectedMentor||["REJECTED","COMPLETED","TERMINATED"].includes(i.status)}
+  onClick={()=>act(i.id,{action:"assignMentor",mentorId:selectedMentor,team:team||"Engineering"},
+   "Mentor assigned. They have been notified to review.")}>Assign mentor</button></p></>}
+ <h3>2 · HR decision</h3>
+ {i.status!=="APPLIED"?<p className="muted">Application already decided (status {i.status}).</p>:<>
+ {!mentorApproved&&<><p className="muted">{i.mentorAssignment
+   ?"The assigned mentor has not approved yet. HR approval normally follows mentor review — if the mentor cannot review yet (e.g. activation pending), approve with an override and a recorded reason."
+   :"No mentor assigned yet. Assign one above and wait for their review, or approve now with an override — the selected mentor is assigned in the same step."}</p>
+ <p><label>Override reason <input aria-label="Override reason" value={overrideReason}
+   placeholder="e.g. Mentor activation pending; HR reviewed directly"
+   onChange={e=>setOverrideReason(e.target.value)} style={{minWidth:320}}/></label></p></>}
+ <p>
+  <button onClick={()=>mentorApproved
+    ?act(i.id,{action:"hrDecide",decision:"APPROVED"},"Approved. Activation link sent to the intern.")
+    :overrideReason.trim()
+      ?act(i.id,{action:"hrDecide",decision:"APPROVED",override:true,overrideReason:overrideReason.trim(),
+         mentorId:selectedMentor||undefined,team:team||"Engineering"},
+         "Approved with HR override. Mentor assigned and activation link sent to the intern.")
+      :alert("Mentor review is still pending. Enter an override reason to approve as HR, or wait for the mentor to review.")}>
+   {mentorApproved?"HR approve":"HR approve (override mentor review)"}</button>
+  <button className="danger" onClick={()=>act(i.id,{action:"hrDecide",decision:"REJECTED"})}>HR reject</button></p></>}
+ <p>
+  {i.status==="ONBOARDED"&&<button className="ghost" onClick={()=>act(i.id,{action:"activate"})}>Activate internship</button>}
+  {i.userId&&<button className="ghost" onClick={()=>act(i.id,{action:"resendActivation"})}>Resend activation link</button>}
+  {i.status==="ACTIVE"&&<button className="ghost" onClick={()=>act(i.id,{action:"complete"})}>Complete + offboard</button>}
+  {["APPROVED","ONBOARDED","ACTIVE"].includes(i.status)&&
+   <button className="danger" onClick={()=>act(i.id,{action:"terminate"})}>Terminate</button>}</p></>}
  {(role==="HR_ADMIN"||role==="MENTOR")&&<p><button className="ghost" onClick={()=>{const title=prompt("Project title")||"";const description=prompt("Project description")||"";const dueDate=prompt("Due date YYYY-MM-DD (optional)")||"";if(title&&description)act(i.id,{action:"assignProject",title,description,dueDate})}}>Assign project</button></p>}
- {role==="HR_ADMIN"&&mentors.length>0&&<><h3>Mentor assignment</h3><p>{mentors.map(m=>
-  <button className="ghost" key={m.id} onClick={()=>act(i.id,{action:"assignMentor",mentorId:m.id,
-   team:prompt("Team")||"Engineering"})}>Assign: {m.name}</button>)}</p></>}
  </div>}
 
  {tab==="Application"&&<div className="card"><h3>Application</h3>
