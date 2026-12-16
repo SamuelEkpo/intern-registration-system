@@ -1,4 +1,4 @@
-import { writeFile, mkdir, readFile } from "fs/promises";
+import { writeFile, mkdir, readFile, unlink } from "fs/promises";
 import path from "path";
 // CV storage. Default: private local dir (NOT web-served; only the authorised
 // /api/interns/[id]/cv endpoint reads it). Render free disk is ephemeral, so
@@ -37,4 +37,15 @@ export async function readCv(resumeUrl: string): Promise<Buffer | null> {
     }
     return null;
   } catch { return null; }
+}
+
+export async function deleteCv(resumeUrl: string): Promise<void> {
+  try {
+    if (resumeUrl.startsWith("bunny:")) { const b=bunny(); if(!b) return;
+      await fetch(`https://${b.host}/${b.zone}/cv/${path.basename(resumeUrl.slice(6))}`,
+        { method:"DELETE", headers:{ AccessKey:b.key } }); return; }
+    const name = path.basename(resumeUrl.replace(/^private:/,""));
+    for (const dir of [path.join(process.cwd(),"uploads","private"), path.join(process.cwd(),"uploads")])
+      await unlink(path.join(dir,name)).catch(()=>{});
+  } catch { /* best effort */ }
 }

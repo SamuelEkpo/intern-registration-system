@@ -1,4 +1,4 @@
-import {db} from "@/lib/db";import {requireRole} from "@/lib/auth";import {notify,retryPendingNotifications} from "@/lib/notify";import {endingSoon} from "@/lib/workflow";import {NextResponse} from "next/server";
+import {db} from "@/lib/db";import {requireRole} from "@/lib/auth";import {notify,retryPendingNotifications} from "@/lib/notify";import {endingSoon} from "@/lib/workflow";import {retentionCutoff,anonymisedEmail} from "@/lib/retention";import {deleteCv} from "@/lib/storage";import {audit} from "@/lib/audit";import {NextResponse} from "next/server";
 // Called daily by GitHub Actions (.github/workflows/reminders.yml) with CRON_SECRET, or manually by HR from the dashboard.
 import {timingSafeEqual} from "crypto";
 function cronOk(req:Request){const secret=process.env.CRON_SECRET;if(!secret)return false;
@@ -10,4 +10,8 @@ export async function POST(req:Request){try{if(!cronOk(req))await requireRole("H
   if(endingSoon(i.endDate)){await notify(i.email,"Internship ending soon",`Hi ${i.name}, your internship ends ${i.endDate?.toDateString()}.`);sent++}
   if(i.agreements.some(a=>!a.signedAt)){await notify(i.email,"Outstanding documents","Please sign your outstanding agreements.");sent++}
   if(i.status==="ACTIVE"&&!i.evaluations.some(e=>e.type==="FINAL")){/* pending eval noted for mentor via dashboard */}}
- const retried=await retryPendingNotifications();return NextResponse.json({sent,retried});}catch{return NextResponse.json({error:"UNAUTHORIZED"},{status:403})}}
+ const expired=await db.intern.findMany({where:{status:"REJECTED",createdAt:{lt:retentionCutoff()}}});
+ let anonymised=0;for(const i of expired){if(i.resumeUrl)await deleteCv(i.resumeUrl);
+  await db.intern.update({where:{id:i.id},data:{name:"Deleted applicant",email:anonymisedEmail(i.id),phone:"",resumeUrl:null,portfolioUrl:null}});
+  await audit(null,"RETENTION_ANONYMISED","Intern",i.id,"12-month retention").catch(()=>{});anonymised++}
+ const retried=await retryPendingNotifications();return NextResponse.json({sent,retried,anonymised});}catch{return NextResponse.json({error:"UNAUTHORIZED"},{status:403})}}

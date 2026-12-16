@@ -11,6 +11,14 @@ function withHeaders(res: NextResponse): NextResponse {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // CSRF defence-in-depth (with SameSite=Lax session cookie): mutating API
+  // calls carrying an Origin must be same-origin.
+  if (pathname.startsWith("/api/") && !["GET","HEAD","OPTIONS"].includes(req.method)) {
+    const origin = req.headers.get("origin");
+    if (origin) { try { if (new URL(origin).host !== req.nextUrl.host)
+      return withHeaders(NextResponse.json({ error: "Cross-origin request blocked" }, { status: 403 }));
+    } catch { return withHeaders(NextResponse.json({ error: "Bad origin" }, { status: 403 })); } }
+  }
   const page = isProtectedPage(pathname);
   const api = isProtectedApi(pathname, req.method);
   if (page || api) {

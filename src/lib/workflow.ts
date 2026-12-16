@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 export type Status="APPLIED"|"APPROVED"|"ONBOARDED"|"ACTIVE"|"COMPLETED"|"TERMINATED"|"REJECTED";
 export type Role="HR_ADMIN"|"MENTOR"|"INTERN"|"IT";
 const NEXT:Record<Status,Status[]>={APPLIED:["APPROVED","REJECTED"],APPROVED:["ONBOARDED","TERMINATED"],ONBOARDED:["ACTIVE","TERMINATED"],ACTIVE:["COMPLETED","TERMINATED"],COMPLETED:[],TERMINATED:[],REJECTED:[]};
@@ -47,3 +48,6 @@ export function mentorChangeResetsDecision(
   status:Status,currentMentorId:string|null|undefined,newMentorId:string):boolean{
   return status==="APPLIED"&&!!currentMentorId&&currentMentorId!==newMentorId;
 }
+
+export const AGREEMENT_VERSION="v1";
+export const agreementHash=(body:string)=>createHash("sha256").update(body).digest("hex");

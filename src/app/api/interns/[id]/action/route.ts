@@ -2,7 +2,7 @@ import { db } from "@/lib/db"; import { currentUser, hashPassword } from "@/lib/
 import { audit, auditMetaFromRequest } from "@/lib/audit";
 import { createNotification, deliverNotification } from "@/lib/notify";
 import { assertTransition, agreementBody, completionLetter, canMentorReview, canHrApprove,
-  hrApprovalBlocker, canAssignMentor, mentorChangeResetsDecision } from "@/lib/workflow";
+  hrApprovalBlocker, canAssignMentor, mentorChangeResetsDecision, agreementHash, AGREEMENT_VERSION } from "@/lib/workflow";
 import { enumValue, requiredString, optionalString, httpUrl, intInRange, ValidationError } from "@/lib/validate";
 import { issueActivation as issueActivationLink, appUrl } from "@/lib/activation";
 import { canSubmitTask, canRecordAttendance, canAssignWork, canEvaluate, canRecommendRetention, canIssueCertificate, CERTIFICATE_AUDIT_ACTION } from "@/lib/mentor";
@@ -148,8 +148,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         if (intern.status !== "APPROVED") throw new ValidationError("Agreements can only be signed after approval");
         notificationIds.push(...await db.$transaction(async (tx) => {
           let nid: string | null = null;
+          const existing = await tx.agreement.findUnique({ where: { internId_type: { internId: id, type } } });
+          if (!existing) throw new ValidationError("Agreement not found");
+          if (existing.signedAt) throw new ValidationError("This document is already signed");
           await tx.agreement.update({ where: { internId_type: { internId: id, type } },
-            data: { signedAt: new Date(), signatureName } });
+            data: { signedAt: new Date(), signatureName, signerUserId: u.id,
+              documentVersion: AGREEMENT_VERSION, bodyHash: agreementHash(existing.body),
+              signerIp: meta.ipAddress ?? null, signerUserAgent: meta.userAgent?.slice(0,300) ?? null } });
           const all = await tx.agreement.findMany({ where: { internId: id } });
           if (all.length === 3 && all.every((a) => a.signedAt)) {
             assertTransition("APPROVED", "ONBOARDED");

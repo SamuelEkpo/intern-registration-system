@@ -142,6 +142,11 @@ model Agreement {
   body          String
   signedAt      DateTime?
   signatureName String?
+  signerUserId  String?
+  documentVersion String?
+  bodyHash      String?
+  signerIp      String?
+  signerUserAgent String?
 
   @@unique([internId, type])
 }
